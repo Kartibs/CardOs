@@ -14,12 +14,15 @@ gpu_mem=16
 
 dtparam=spi=on
 dtparam=i2c_arm=on
+dtparam=i2s=on
 dtparam=audio=off
 
-# Materiel CardputerZero (ecran ST7789V, clavier TCA8418, audio ES8389,
-# extenseur d'E/S, jauge BQ27220). Overlay fourni par m5stack-linux-dtoverlays.
-# A VERIFIER : nom exact du .dtbo installe dans overlays/ (cf. README).
+# Materiel CardputerZero, overlays compiles depuis m5stack-linux-dtoverlays :
+#  cardputerzero         = modules/CardputerZero/cardputerzero-v5-overlay.dts
+#                          (ecran ST7789V, clavier TCA8418, audio, extenseur d'E/S, RTC)
+#  cardputerzero-battery = modules/bq27220-1.0/bq27220_v5.dts (jauge BQ27220)
 dtoverlay=cardputerzero
+dtoverlay=cardputerzero-battery
 
 # Console serie sur le header (debug) plutot que sur l'ecran
 enable_uart=1

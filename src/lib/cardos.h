@@ -91,8 +91,9 @@ bool cardos_sys_net_up(const char *ifname);
 
 /* Traduction code evdev -> touche LVGL (0 = ignoree). Pas de dependance LVGL,
  * exposee pour les tests. */
-#define CARDOS_KM_SHIFT 1u   /* Shift enfonce */
-#define CARDOS_KM_TEXT  2u   /* mode saisie : ; , . / donnent leur caractere */
+#define CARDOS_KM_SHIFT     1u  /* Shift enfonce */
+#define CARDOS_KM_TEXT      2u  /* champ de saisie actif (reserve, sans effet pour l'instant) */
+#define CARDOS_KM_CARDPUTER 4u  /* clavier integre : couche Sym du pilote M5Stack */
 uint32_t cardos_keymap(uint16_t evcode, unsigned flags);
 
 #ifdef __cplusplus

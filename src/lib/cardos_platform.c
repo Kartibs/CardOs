@@ -56,6 +56,7 @@ static int g_kbd_fd = -1;
 static int g_tty_fd = -1;
 static char g_kbd_path[64];
 static bool g_shift;
+static bool g_kbd_internal;   /* clavier integre (couche Sym M5Stack) */
 
 #define QLEN 32
 static struct { uint32_t key; bool pressed; } g_q[QLEN];
@@ -66,10 +67,22 @@ static bool test_bit(const unsigned long *bits, int bit)
     return bits[bit / (8 * sizeof(long))] & (1UL << (bit % (8 * sizeof(long))));
 }
 
+static bool is_internal_name(const char *name)
+{
+    return strcasestr(name, "tca8418") || strcasestr(name, "cardputer");
+}
+
 static int find_keyboard(char *out, size_t len)
 {
     const char *env = getenv("CARDOS_KBD");
-    if (env && *env) { snprintf(out, len, "%s", env); return 0; }
+    if (env && *env) {
+        snprintf(out, len, "%s", env);
+        int fd = open(out, O_RDONLY | O_CLOEXEC);
+        char name[128] = "";
+        if (fd >= 0) { ioctl(fd, EVIOCGNAME(sizeof(name)), name); close(fd); }
+        g_kbd_internal = is_internal_name(name);
+        return 0;
+    }
 
     int best = -1, best_score = 0;
     for (int i = 0; i < 32; i++) {
@@ -84,13 +97,13 @@ static int find_keyboard(char *out, size_t len)
         close(fd);
         if (!test_bit(keys, KEY_ENTER) || !test_bit(keys, KEY_A)) continue;
         int score = 1;
-        if (strcasestr(name, "tca8418") || strcasestr(name, "keypad") ||
-            strcasestr(name, "cardputer"))
+        if (is_internal_name(name))
             score = 2; /* clavier integre prioritaire */
         if (score > best_score) { best = i; best_score = score; }
     }
     if (best < 0) return -1;
     snprintf(out, len, "/dev/input/event%d", best);
+    g_kbd_internal = best_score == 2;
     return 0;
 }
 
@@ -140,7 +153,8 @@ static void kbd_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
             if (ev.type != EV_KEY) continue;
             if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
                 g_shift = ev.value != 0;
-            unsigned fl = (g_shift ? CARDOS_KM_SHIFT : 0) | (g_text_mode ? CARDOS_KM_TEXT : 0);
+            unsigned fl = (g_shift ? CARDOS_KM_SHIFT : 0) | (g_text_mode ? CARDOS_KM_TEXT : 0) |
+                          (g_kbd_internal ? CARDOS_KM_CARDPUTER : 0);
             uint32_t k = cardos_keymap(ev.code, fl);
             if (g_raw_cb) g_raw_cb(ev.code, ev.value, k);
             if (!k || ev.value == 2) continue; /* LVGL gere la repetition */

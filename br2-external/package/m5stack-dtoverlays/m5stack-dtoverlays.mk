@@ -2,56 +2,70 @@
 #
 # m5stack-dtoverlays
 #
-# Pilotes hors arbre + overlay du CardputerZero.
+# Pilotes hors arbre + overlays du CardputerZero, depuis
+# https://github.com/m5stack/m5stack-linux-dtoverlays (dossier modules/).
 #
-# A FIGER : remplacer "main" par un commit precis une fois l'image validee,
-# puis ajouter le .hash correspondant.
+#   CardputerZero/   overlay principal (cardputerzero-v5-overlay.dts),
+#                    audio, gpio-forwarder, powerfail
+#   st7789v-1.0/     ecran : panel-mipi-dbi-m + retroeclairage + firmware d'init
+#   tca8418-1.0/     clavier (couches Sym et Fn)
+#   bq27220-1.0/     jauge de batterie (remplace bq27xxx du noyau)
+#   es8389-1.0/      codec audio
+#   m5ioe1-1.0/      extenseur d'E/S (reset clavier, LED)
 #
 ################################################################################
 
-M5STACK_DTOVERLAYS_VERSION = main
+# Commit du 19/11/2026 (a3fd3e8). Mettre a jour ici + .hash pour suivre M5Stack.
+M5STACK_DTOVERLAYS_VERSION = a3fd3e83c0247e16e194e7e40f7fc1f5be933dd4
 M5STACK_DTOVERLAYS_SITE = https://github.com/m5stack/m5stack-linux-dtoverlays.git
 M5STACK_DTOVERLAYS_SITE_METHOD = git
 M5STACK_DTOVERLAYS_LICENSE = GPL-2.0
 M5STACK_DTOVERLAYS_DEPENDENCIES = host-dtc linux
 
-# Dossier CardputerZero dans le depot (contient les .dts et les sources des modules)
-M5STACK_DTOVERLAYS_CZ_DIR = modules/CardputerZero
-
-# A VERIFIER apres clonage : sous-dossiers qui contiennent un Kbuild/Makefile
-# de module. On les detecte automatiquement par defaut.
 M5STACK_DTOVERLAYS_MODULE_SUBDIRS = \
-	$(patsubst $(@D)/%/,%,$(dir $(wildcard $(@D)/$(M5STACK_DTOVERLAYS_CZ_DIR)/*/Makefile $(@D)/$(M5STACK_DTOVERLAYS_CZ_DIR)/*/Kbuild)))
+	modules/CardputerZero \
+	modules/st7789v-1.0 \
+	modules/tca8418-1.0 \
+	modules/bq27220-1.0 \
+	modules/es8389-1.0 \
+	modules/m5ioe1-1.0
 
-# Overlay principal (cf. PR #17 : cardputerzero-v5-overlay.dts)
-M5STACK_DTOVERLAYS_OVERLAY_SRC = $(M5STACK_DTOVERLAYS_CZ_DIR)/cardputerzero-v5-overlay.dts
-M5STACK_DTOVERLAYS_OVERLAY_NAME = cardputerzero
+# source.dts:nom-installe (le .dtbo installe s'appelle <nom>.dtbo)
+M5STACK_DTOVERLAYS_OVERLAYS = \
+	modules/CardputerZero/cardputerzero-v5-overlay.dts:cardputerzero \
+	modules/bq27220-1.0/bq27220_v5.dts:cardputerzero-battery
 
-define M5STACK_DTOVERLAYS_BUILD_OVERLAY
-	$(HOSTCC) -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
-		-I $(LINUX_DIR)/include \
-		-I $(LINUX_DIR)/arch/arm64/boot/dts \
-		-o $(@D)/$(M5STACK_DTOVERLAYS_OVERLAY_NAME).pp.dts \
-		$(@D)/$(M5STACK_DTOVERLAYS_OVERLAY_SRC)
-	$(HOST_DIR)/bin/dtc -@ -I dts -O dtb -W no-unit_address_vs_reg \
-		-o $(@D)/$(M5STACK_DTOVERLAYS_OVERLAY_NAME).dtbo \
-		$(@D)/$(M5STACK_DTOVERLAYS_OVERLAY_NAME).pp.dts
+define M5STACK_DTOVERLAYS_BUILD_OVERLAYS
+	$(foreach o,$(M5STACK_DTOVERLAYS_OVERLAYS),
+		$(HOSTCC) -E -P -nostdinc -undef -x assembler-with-cpp \
+			-o $(@D)/$(lastword $(subst :, ,$(o))).pp.dts \
+			$(@D)/$(firstword $(subst :, ,$(o)))
+		$(HOST_DIR)/bin/dtc -@ -I dts -O dtb -q \
+			-o $(@D)/$(lastword $(subst :, ,$(o))).dtbo \
+			$(@D)/$(lastword $(subst :, ,$(o))).pp.dts
+	)
 endef
-M5STACK_DTOVERLAYS_POST_BUILD_HOOKS += M5STACK_DTOVERLAYS_BUILD_OVERLAY
+M5STACK_DTOVERLAYS_POST_BUILD_HOOKS += M5STACK_DTOVERLAYS_BUILD_OVERLAYS
 
-# L'overlay va sur la partition de boot, a cote de ceux du firmware
+# Les overlays vont sur la partition de boot, a cote de ceux du firmware
 define M5STACK_DTOVERLAYS_INSTALL_IMAGES_CMDS
 	mkdir -p $(BINARIES_DIR)/rpi-firmware/overlays
-	$(INSTALL) -m 0644 $(@D)/$(M5STACK_DTOVERLAYS_OVERLAY_NAME).dtbo \
-		$(BINARIES_DIR)/rpi-firmware/overlays/
+	$(foreach o,$(M5STACK_DTOVERLAYS_OVERLAYS),
+		$(INSTALL) -m 0644 $(@D)/$(lastword $(subst :, ,$(o))).dtbo \
+			$(BINARIES_DIR)/rpi-firmware/overlays/
+	)
 endef
 M5STACK_DTOVERLAYS_INSTALL_IMAGES = YES
 
-# Firmware utilise par panel-mipi-dbi (sequence d'init du ST7789V), s'il est fourni
+# Sequence d'init du ST7789V chargee par panel-mipi-dbi-m (request_firmware)
+# et regles udev (lien /dev/fb_lcd, clavier).
 define M5STACK_DTOVERLAYS_INSTALL_TARGET_CMDS
-	mkdir -p $(TARGET_DIR)/lib/firmware
-	find $(@D)/$(M5STACK_DTOVERLAYS_CZ_DIR) -name '*.bin' \
-		-exec $(INSTALL) -m 0644 {} $(TARGET_DIR)/lib/firmware/ \;
+	$(INSTALL) -D -m 0644 "$(@D)/modules/st7789v-1.0/cardputerzero,st7789v_lcd.bin" \
+		"$(TARGET_DIR)/lib/firmware/cardputerzero,st7789v_lcd.bin"
+	$(INSTALL) -D -m 0644 $(@D)/modules/st7789v-1.0/99-cardputer-zero-lcd.rules \
+		$(TARGET_DIR)/etc/udev/rules.d/99-cardputer-zero-lcd.rules
+	$(INSTALL) -D -m 0644 $(@D)/modules/tca8418-1.0/99-cardputer-zero-keyboard.rules \
+		$(TARGET_DIR)/etc/udev/rules.d/99-cardputer-zero-keyboard.rules
 endef
 
 $(eval $(kernel-module))

@@ -179,10 +179,8 @@ static void test_keymap(void)
     CHECK(cardos_keymap(KEY_M, T | S) == 'M');
     CHECK(cardos_keymap(KEY_0, 0) == '0' && cardos_keymap(KEY_9, 0) == '9');
     CHECK(cardos_keymap(KEY_TAB, 0) == 9 && cardos_keymap(KEY_TAB, S) == 11);
-    /* Navigation : ; . , / sont des fleches */
-    CHECK(cardos_keymap(KEY_SEMICOLON, 0) == 17);
-    CHECK(cardos_keymap(KEY_SLASH, 0) == 19);
-    /* Texte : ils donnent leur caractere, Shift compris */
+    /* Clavier USB : disposition US */
+    CHECK(cardos_keymap(KEY_SEMICOLON, 0) == ';');
     CHECK(cardos_keymap(KEY_SEMICOLON, T) == ';');
     CHECK(cardos_keymap(KEY_SEMICOLON, T | S) == ':');
     CHECK(cardos_keymap(KEY_SLASH, T | S) == '?');
@@ -192,6 +190,17 @@ static void test_keymap(void)
     CHECK(cardos_keymap(KEY_BACKSLASH, T) == '\\');
     CHECK(cardos_keymap(KEY_SPACE, 0) == ' ');
     CHECK(cardos_keymap(KEY_F12, T) == 0);
+    /* Clavier integre : couche Sym (codes detournes du pilote M5Stack) */
+    const unsigned C = CARDOS_KM_CARDPUTER;
+    CHECK(cardos_keymap(KEY_LEFTBRACE, C) == '!');
+    CHECK(cardos_keymap(KEY_SEMICOLON, C) == '#');
+    CHECK(cardos_keymap(KEY_KP7, C) == '-');
+    CHECK(cardos_keymap(KEY_HENKAN, C) == '/');
+    CHECK(cardos_keymap(KEY_KP3, C) == '\'');
+    CHECK(cardos_keymap(KEY_102ND, C) == '\\');
+    CHECK(cardos_keymap(KEY_KATAKANAHIRAGANA, C) == '?');
+    CHECK(cardos_keymap(KEY_A, C | S) == 'A');      /* lettres inchangees */
+    CHECK(cardos_keymap(KEY_UP, C) == 17);          /* Fn+F */
 }
 
 int run_app_tests(const char *tmp, int *pass);

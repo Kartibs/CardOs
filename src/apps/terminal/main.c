@@ -53,12 +53,10 @@ static void reply_cb(void *ctx, const char *data, size_t len)
 /* ------------------------------------------------------------------------ */
 
 #if !CARDOS_SIM
-static bool g_shift, g_ctrl;
+static bool g_ctrl;
 
 static void raw_key(uint16_t code, int value, uint32_t lv_key)
 {
-    (void)lv_key;
-    if (code == KEY_LEFTSHIFT || code == KEY_RIGHTSHIFT) { g_shift = value != 0; return; }
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL)   { g_ctrl = value != 0; return; }
     if (value == 0) return;                          /* appui (1) et repetition (2) */
 
@@ -79,7 +77,8 @@ static void raw_key(uint16_t code, int value, uint32_t lv_key)
     }
     if (seq) { pty_write(seq, strlen(seq)); return; }
 
-    uint32_t ch = cardos_keymap(code, CARDOS_KM_TEXT | (g_shift ? CARDOS_KM_SHIFT : 0));
+    /* lv_key : traduit par la plateforme (Shift, couche Sym du clavier integre) */
+    uint32_t ch = lv_key;
     if (ch < 0x20 || ch >= 0x7f) return;
     char c = (char)ch;
     if (g_ctrl) {

@@ -1,13 +1,15 @@
 /*
- * Traduction codes evdev (clavier TCA8418 ou USB) -> touches LVGL.
+ * Traduction codes evdev -> touches LVGL.
  *
- * Deux modes :
- *  - navigation (defaut) : sur le CardputerZero les fleches sont gravees sur
- *    ; . , /  -> si le pilote n'envoie pas deja KEY_UP..., ces touches
- *    servent de fleches.
- *  - texte (CARDOS_KM_TEXT, active par un champ de saisie) : toutes les
- *    touches donnent leur caractere (disposition US, Shift gere), pour
- *    pouvoir taper un mot de passe complet.
+ * Clavier integre (pilote M5Stack tca8418_keypad_m5stack, 3 couches) :
+ *  - base : Echap, Tab, 1-0, lettres, Retour, Entree, Espace, Shift, Ctrl, Alt
+ *  - Fn   : fleches (Fn+F haut, Fn+Z gauche, Fn+X bas, Fn+C droite),
+ *           Origine/Fin/PgPrec/PgSuiv, Suppr, F1-F12 -> codes standard
+ *  - Sym  : symboles. Le pilote emet des codes detournes (KEY_KP7 pour '-',
+ *           KEY_HENKAN pour '/'...) que M5Stack traduit avec loadkeys
+ *           (tca8418_keypad_m5stack_keymap.map). On reproduit cette table
+ *           quand CARDOS_KM_CARDPUTER est passe.
+ * Clavier USB : disposition US, Shift gere.
  */
 #include "cardos.h"
 
@@ -41,9 +43,29 @@ static const struct { uint16_t code; char normal, shifted; } k_chars[] = {
     { KEY_SPACE, ' ', ' ' },
 };
 
+/* Couche Sym du clavier integre (copie de tca8418_keypad_m5stack_keymap.map) */
+static const struct { uint16_t code; char c; } k_cardputer_sym[] = {
+    { KEY_LEFTBRACE, '!' },  { KEY_RIGHTBRACE, '@' }, { KEY_SEMICOLON, '#' },
+    { KEY_APOSTROPHE, '$' }, { KEY_GRAVE, '%' },      { KEY_BACKSLASH, '^' },
+    { KEY_COMMA, '&' },      { KEY_DOT, '*' },        { KEY_SLASH, '(' },
+    { KEY_MUHENKAN, ')' },   { KEY_KPASTERISK, '~' }, { KEY_NUMLOCK, '`' },
+    { KEY_SCROLLLOCK, '_' }, { KEY_KP7, '-' },        { KEY_KP8, '+' },
+    { KEY_KP9, '=' },        { KEY_KPMINUS, '[' },    { KEY_KP4, ']' },
+    { KEY_KP5, '{' },        { KEY_KP6, '}' },        { KEY_KP1, ';' },
+    { KEY_KP2, ':' },        { KEY_KP3, '\'' },       { KEY_KP0, '"' },
+    { KEY_KPDOT, '<' },      { KEY_ZENKAKUHANKAKU, '>' }, { KEY_102ND, '\\' },
+    { KEY_RO, '|' },         { KEY_KATAKANA, ',' },   { KEY_HIRAGANA, '.' },
+    { KEY_HENKAN, '/' },     { KEY_KATAKANAHIRAGANA, '?' },
+};
+
 uint32_t cardos_keymap(uint16_t code, unsigned flags)
 {
     bool shift = flags & CARDOS_KM_SHIFT;
+
+    if (flags & CARDOS_KM_CARDPUTER)
+        for (unsigned i = 0; i < sizeof(k_cardputer_sym) / sizeof(k_cardputer_sym[0]); i++)
+            if (k_cardputer_sym[i].code == code)
+                return (uint32_t)(unsigned char)k_cardputer_sym[i].c;
 
     switch (code) {
     case KEY_UP:        return K_UP;
@@ -59,16 +81,6 @@ uint32_t cardos_keymap(uint16_t code, unsigned flags)
     case KEY_HOME:      return K_HOME;
     case KEY_END:       return K_END;
     default: break;
-    }
-
-    if (!(flags & CARDOS_KM_TEXT)) {
-        switch (code) {
-        case KEY_SEMICOLON: return K_UP;
-        case KEY_DOT:       return K_DOWN;
-        case KEY_COMMA:     return K_LEFT;
-        case KEY_SLASH:     return K_RIGHT;
-        default: break;
-        }
     }
 
     for (unsigned i = 0; i < sizeof(k_chars) / sizeof(k_chars[0]); i++)

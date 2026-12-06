@@ -82,8 +82,7 @@ puis revenir au lanceur : il rescanne à chaque retour d'appli.
 | **Test clavier** | affiche les codes evdev, Échap deux fois pour quitter. |
 | **Éteindre** | script shell : `poweroff`. |
 
-Dans les champs de saisie, `; , . /` donnent leur caractère ; ailleurs, elles servent
-de flèches si le pilote n'envoie pas déjà les codes de flèches avec Fn.
+Flèches : Fn+F / Fn+Z / Fn+X / Fn+C. Symboles : touche Sym.
 
 ## Développer sur PC (simulateur SDL)
 
@@ -119,22 +118,22 @@ wpa_passphrase "MonSSID" "motdepasse" > /data/etc/wpa_supplicant.conf
 /etc/init.d/S35wifi start
 ```
 
-## À vérifier au premier build ⚠️
+## Matériel : d'où viennent les réglages
 
-Ces points dépendent du contenu exact de `m5stack-linux-dtoverlays`, que je n'ai pas
-pu lire en détail :
+Tout est repris du dépôt officiel `m5stack-linux-dtoverlays` (commit figé dans
+`package/m5stack-dtoverlays/m5stack-dtoverlays.mk`) :
 
-1. **Nom de l'overlay** : `package/m5stack-dtoverlays/m5stack-dtoverlays.mk` compile
-   `modules/CardputerZero/cardputerzero-v5-overlay.dts` en `cardputerzero.dtbo`,
-   chargé par `dtoverlay=cardputerzero` dans `config.txt`. Ajuster si le chemin diffère.
-2. **Modules** : `M5STACK_DTOVERLAYS_MODULE_SUBDIRS` détecte les sous-dossiers qui ont
-   un Makefile. Si le build échoue, mettre la liste explicite.
-3. **Version** : remplacer `main` par un commit figé + fichier `.hash`.
-4. **Flèches** : `cardos_keymap.c` accepte `KEY_UP`… et aussi `; , . /` comme flèches.
-   Lancer **Test clavier** pour voir ce que le pilote envoie vraiment avec Fn/Sym.
-5. **DTB** : le firmware choisit `bcm2710-rpi-cm0.dtb` ou `bcm2710-rpi-zero-2-w.dtb` ;
-   les deux sont sur la partition de boot. Si `bcm2710-rpi-cm0.dts` n'existe pas dans
-   la branche noyau, le retirer de `BR2_LINUX_KERNEL_INTREE_DTS_NAME` et de `genimage.cfg`.
+- **Overlays** : `cardputerzero-v5-overlay.dts` (écran, clavier, audio, extenseur d'E/S,
+  RTC) et `bq27220_v5.dts` (jauge), installés sous `cardputerzero.dtbo` et
+  `cardputerzero-battery.dtbo`.
+- **Modules** : `CardputerZero`, `st7789v-1.0`, `tca8418-1.0`, `bq27220-1.0`,
+  `es8389-1.0`, `m5ioe1-1.0`.
+- **Clavier** : les flèches sont sur Fn+F (haut), Fn+Z (gauche), Fn+X (bas), Fn+C
+  (droite). Les symboles passent par Sym ; le pilote émet des codes détournés que
+  `cardos_keymap.c` traduit avec la même table que M5Stack.
+
+Reste à confirmer sur la carte : l'audio (M5Stack initialise un composant en I2C à
+l'adresse 0x60 dans son `rc.local`, non repris ici) et l'autonomie.
 
 ## État
 
