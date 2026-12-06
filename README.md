@@ -20,7 +20,7 @@ cardos/
 └── src/
     ├── lib/        libcardos (cardos.h = sans LVGL, cardos_ui.h = LVGL)
     ├── launcher/   écran d'accueil
-    ├── apps/       sysinfo (C), keytest (C), power (script shell)
+    ├── apps/       wifi, files, terminal, sysinfo, keytest (C), power (script shell)
     ├── config/     lv_conf.h
     └── tests/      tests unitaires (manifestes, registre, lancement, /sys, clavier)
 ```
@@ -70,6 +70,20 @@ Un plantage (signal) ou un code ≠ 0 s'affiche en bas de l'écran.
 
 **Installer une appli à la main** : copier son dossier dans `/data/apps/` (par `scp`),
 puis revenir au lanceur : il rescanne à chaque retour d'appli.
+
+## Applis fournies
+
+| Appli | Touches |
+|---|---|
+| **Wi-Fi** | flèches pour choisir, Entrée pour se connecter (mot de passe au clavier), R pour rescanner, Échap pour quitter. Le réseau est enregistré dans `/data/etc/wpa_supplicant.conf` seulement si la connexion réussit. |
+| **Fichiers** | flèches, Entrée ou → pour ouvrir, Retour ou ← pour remonter, D pour supprimer (confirmer par O). Les fichiers texte s'affichent (64 Ko max), les binaires en hexa. Démarre dans `/data`. |
+| **Terminal** | shell BusyBox dans un pseudo-terminal (émulation VT100 monochrome). Ctrl, Tab, Échap et les flèches passent au shell. `exit` ou Ctrl+D pour quitter. `HOME=/data/home`. |
+| **Infos système** | Échap pour quitter. |
+| **Test clavier** | affiche les codes evdev, Échap deux fois pour quitter. |
+| **Éteindre** | script shell : `poweroff`. |
+
+Dans les champs de saisie, `; , . /` donnent leur caractère ; ailleurs, elles servent
+de flèches si le pilote n'envoie pas déjà les codes de flèches avec Fn.
 
 ## Développer sur PC (simulateur SDL)
 

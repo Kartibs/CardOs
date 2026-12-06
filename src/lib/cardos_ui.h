@@ -32,6 +32,10 @@ void cardos_platform_resume(void);
 /* Groupe de focus clavier par defaut. */
 lv_group_t *cardos_platform_group(void);
 
+/* Mode saisie de texte : a activer quand un champ texte a le focus
+ * (sinon ; , . / servent de fleches). */
+void cardos_platform_set_text_mode(bool on);
+
 /* Observe les touches brutes (appli de test clavier). */
 void cardos_platform_set_raw_cb(cardos_raw_key_cb cb);
 

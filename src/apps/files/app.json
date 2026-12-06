@@ -1,0 +1,9 @@
+{
+  "id": "files",
+  "name": "Fichiers",
+  "version": "0.1",
+  "exec": "files",
+  "icon": "folder",
+  "category": "outils",
+  "api": 1
+}

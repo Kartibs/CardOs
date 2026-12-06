@@ -28,7 +28,9 @@ set_target_properties(cardos_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(CARDOS_BUILD_TESTS)
     enable_testing()
-    add_executable(test_cardos tests/test_cardos.c)
+    add_executable(test_cardos tests/test_cardos.c tests/test_apps.c
+        apps/wifi/wifi_core.c apps/files/files_core.c apps/terminal/term_core.c)
+    target_include_directories(test_cardos PRIVATE apps/wifi apps/files apps/terminal)
     target_link_libraries(test_cardos cardos_core)
     add_test(NAME cardos COMMAND test_cardos ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 endif()
@@ -107,6 +109,10 @@ endfunction()
 
 cardos_add_app(sysinfo apps/sysinfo/main.c)
 cardos_add_app(keytest apps/keytest/main.c)
+cardos_add_app(wifi apps/wifi/main.c apps/wifi/wifi_core.c)
+cardos_add_app(files apps/files/main.c apps/files/files_core.c)
+cardos_add_app(terminal apps/terminal/main.c apps/terminal/term_core.c)
+target_link_libraries(terminal util)
 cardos_add_script_app(power poweroff.sh)
 
 # --- En-tetes pour compiler des applis hors de ce depot --------------------
@@ -117,7 +123,7 @@ install(DIRECTORY "${LVGL_SOURCE_DIR}/src" DESTINATION include/cardos
 
 # Lancer le simulateur : make run
 add_custom_target(run
-    COMMAND ${CMAKE_COMMAND} -E env CARDOS_APP_PATH=${CARDOS_APPS_BUILD_DIR}
+    COMMAND ${CMAKE_COMMAND} -E env CARDOS_APP_PATH=${CARDOS_APPS_BUILD_DIR} CARDOS_WIFI_FAKE=1
             CARDOS_DATA_ROOT=${CMAKE_BINARY_DIR}/appdata $<TARGET_FILE:cardos-launcher>
-    DEPENDS cardos-launcher sysinfo keytest
+    DEPENDS cardos-launcher sysinfo keytest wifi files terminal
     USES_TERMINAL)

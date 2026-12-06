@@ -170,18 +170,31 @@ static void test_sys(const char *tmp)
 
 static void test_keymap(void)
 {
-    CHECK(cardos_keymap(KEY_UP, false) == 17);
-    CHECK(cardos_keymap(KEY_ENTER, false) == 10);
-    CHECK(cardos_keymap(KEY_ESC, false) == 27);
-    CHECK(cardos_keymap(KEY_A, false) == 'a');
-    CHECK(cardos_keymap(KEY_A, true) == 'A');
-    CHECK(cardos_keymap(KEY_M, false) == 'm');
-    CHECK(cardos_keymap(KEY_0, false) == '0' && cardos_keymap(KEY_9, false) == '9');
-    CHECK(cardos_keymap(KEY_TAB, false) == 9 && cardos_keymap(KEY_TAB, true) == 11);
-    CHECK(cardos_keymap(KEY_SEMICOLON, false) == 17); /* fleche haut gravee sur ; */
-    CHECK(cardos_keymap(KEY_SLASH, false) == 19);
-    CHECK(cardos_keymap(KEY_F12, false) == 0);
+    const unsigned S = CARDOS_KM_SHIFT, T = CARDOS_KM_TEXT;
+    CHECK(cardos_keymap(KEY_UP, 0) == 17);
+    CHECK(cardos_keymap(KEY_ENTER, 0) == 10);
+    CHECK(cardos_keymap(KEY_ESC, T) == 27);
+    CHECK(cardos_keymap(KEY_A, 0) == 'a');
+    CHECK(cardos_keymap(KEY_A, S) == 'A');
+    CHECK(cardos_keymap(KEY_M, T | S) == 'M');
+    CHECK(cardos_keymap(KEY_0, 0) == '0' && cardos_keymap(KEY_9, 0) == '9');
+    CHECK(cardos_keymap(KEY_TAB, 0) == 9 && cardos_keymap(KEY_TAB, S) == 11);
+    /* Navigation : ; . , / sont des fleches */
+    CHECK(cardos_keymap(KEY_SEMICOLON, 0) == 17);
+    CHECK(cardos_keymap(KEY_SLASH, 0) == 19);
+    /* Texte : ils donnent leur caractere, Shift compris */
+    CHECK(cardos_keymap(KEY_SEMICOLON, T) == ';');
+    CHECK(cardos_keymap(KEY_SEMICOLON, T | S) == ':');
+    CHECK(cardos_keymap(KEY_SLASH, T | S) == '?');
+    CHECK(cardos_keymap(KEY_1, T | S) == '!');
+    CHECK(cardos_keymap(KEY_2, S) == '@');
+    CHECK(cardos_keymap(KEY_APOSTROPHE, T | S) == '"');
+    CHECK(cardos_keymap(KEY_BACKSLASH, T) == '\\');
+    CHECK(cardos_keymap(KEY_SPACE, 0) == ' ');
+    CHECK(cardos_keymap(KEY_F12, T) == 0);
 }
+
+int run_app_tests(const char *tmp, int *pass);
 
 int main(void)
 {
@@ -192,6 +205,7 @@ int main(void)
     test_registry_and_run(tmp);
     test_sys(tmp);
     test_keymap();
+    g_fail += run_app_tests(tmp, &g_pass);
 
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "rm -rf %s", tmp);

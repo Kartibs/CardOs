@@ -1,16 +1,32 @@
 #!/bin/sh
-# Lance wpa_supplicant si une config existe dans /data/etc.
-# Pour la creer : wpa_passphrase "MonSSID" "motdepasse" > /data/etc/wpa_supplicant.conf
+# Wi-Fi : wpa_supplicant tourne toujours (l'appli Wi-Fi le pilote via wpa_cli)
+# et udhcpc demande une adresse en tache de fond des que le lien monte.
 CONF=/data/etc/wpa_supplicant.conf
+WPA_PID=/var/run/wpa_supplicant.pid
+DHCP_PID=/var/run/udhcpc.wlan0.pid
 
 case "$1" in
 start)
-	[ -f "$CONF" ] || exit 0
+	mkdir -p /data/etc
+	if [ ! -f "$CONF" ]; then
+		cat > "$CONF" <<-EOF
+		ctrl_interface=/var/run/wpa_supplicant
+		update_config=1
+		country=FR
+		EOF
+		chmod 600 "$CONF"
+	fi
 	modprobe brcmfmac 2>/dev/null
-	wpa_supplicant -B -i wlan0 -c "$CONF" -P /var/run/wpa_supplicant.pid
+	i=0
+	while [ ! -e /sys/class/net/wlan0 ] && [ $i -lt 30 ]; do usleep 100000; i=$((i+1)); done
+	ip link set wlan0 up 2>/dev/null
+	wpa_supplicant -B -i wlan0 -c "$CONF" -P "$WPA_PID"
+	# -b : passe en arriere-plan sans bail, et reessaie indefiniment
+	udhcpc -b -S -i wlan0 -p "$DHCP_PID" -A 5 >/dev/null 2>&1
 	;;
 stop)
-	[ -f /var/run/wpa_supplicant.pid ] && kill "$(cat /var/run/wpa_supplicant.pid)"
+	[ -f "$DHCP_PID" ] && kill "$(cat "$DHCP_PID")" 2>/dev/null
+	[ -f "$WPA_PID" ] && kill "$(cat "$WPA_PID")" 2>/dev/null
 	;;
 esac
 exit 0

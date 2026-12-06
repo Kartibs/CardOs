@@ -1,0 +1,9 @@
+{
+  "id": "wifi",
+  "name": "Wi-Fi",
+  "version": "0.1",
+  "exec": "wifi",
+  "icon": "wifi",
+  "category": "systeme",
+  "api": 1
+}

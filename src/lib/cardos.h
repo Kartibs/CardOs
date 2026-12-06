@@ -72,6 +72,11 @@ const cardos_app_t *cardos_registry_find(const cardos_registry_t *reg,
  *   CARDOS_APP_ID, CARDOS_APP_DIR, CARDOS_DATA_DIR (cree si besoin)      */
 int  cardos_app_run(const cardos_app_t *app);
 
+/* Execute argv (recherche dans PATH, sans shell : pas d'injection possible),
+ * capture stdout dans out (toujours termine par '\0', tronque si besoin).
+ * Retourne le code de sortie, ou <0 si la commande n'a pas pu tourner. */
+int  cardos_exec_capture(char *const argv[], char *out, size_t len);
+
 /* ------------------------------------------------------------------------ */
 /* Etat systeme                                                             */
 /* ------------------------------------------------------------------------ */
@@ -86,7 +91,9 @@ bool cardos_sys_net_up(const char *ifname);
 
 /* Traduction code evdev -> touche LVGL (0 = ignoree). Pas de dependance LVGL,
  * exposee pour les tests. */
-uint32_t cardos_keymap(uint16_t evcode, bool shift);
+#define CARDOS_KM_SHIFT 1u   /* Shift enfonce */
+#define CARDOS_KM_TEXT  2u   /* mode saisie : ; , . / donnent leur caractere */
+uint32_t cardos_keymap(uint16_t evcode, unsigned flags);
 
 #ifdef __cplusplus
 }

@@ -33,6 +33,9 @@ static lv_display_t *g_disp;
 static lv_group_t *g_group;
 static volatile bool g_running;
 static cardos_raw_key_cb g_raw_cb;
+static bool g_text_mode;
+
+void cardos_platform_set_text_mode(bool on) { g_text_mode = on; }
 
 static uint32_t tick_ms(void)
 {
@@ -137,7 +140,8 @@ static void kbd_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
             if (ev.type != EV_KEY) continue;
             if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
                 g_shift = ev.value != 0;
-            uint32_t k = cardos_keymap(ev.code, g_shift);
+            unsigned fl = (g_shift ? CARDOS_KM_SHIFT : 0) | (g_text_mode ? CARDOS_KM_TEXT : 0);
+            uint32_t k = cardos_keymap(ev.code, fl);
             if (g_raw_cb) g_raw_cb(ev.code, ev.value, k);
             if (!k || ev.value == 2) continue; /* LVGL gere la repetition */
             q_push(k, ev.value == 1);

@@ -378,3 +378,40 @@ int cardos_app_run(const cardos_app_t *app)
     }
     return -3; /* tuee par un signal (plantage) */
 }
+
+/* ------------------------------------------------------------------------ */
+/* Execution d'une commande avec capture de la sortie                       */
+/* ------------------------------------------------------------------------ */
+
+int cardos_exec_capture(char *const argv[], char *out, size_t len)
+{
+    int fds[2];
+    if (out && len) out[0] = '\0';
+    if (pipe(fds)) return -1;
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid < 0) { close(fds[0]); close(fds[1]); return -1; }
+    if (pid == 0) {
+        dup2(fds[1], STDOUT_FILENO);
+        close(fds[0]);
+        close(fds[1]);
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(fds[1]);
+    size_t n = 0;
+    char buf[512];
+    ssize_t r;
+    while ((r = read(fds[0], buf, sizeof(buf))) != 0) {
+        if (r < 0) { if (errno == EINTR) continue; break; }
+        for (ssize_t i = 0; i < r; i++)       /* on lit tout pour ne pas bloquer l'enfant */
+            if (out && n + 1 < len) out[n++] = buf[i];
+    }
+    if (out && len) out[n] = '\0';
+    close(fds[0]);
+    int status;
+    while (waitpid(pid, &status, 0) < 0)
+        if (errno != EINTR) return -1;
+    if (!WIFEXITED(status)) return -3;
+    return WEXITSTATUS(status) == 127 ? -2 : WEXITSTATUS(status);
+}

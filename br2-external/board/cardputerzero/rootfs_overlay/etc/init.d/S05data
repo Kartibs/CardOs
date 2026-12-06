@@ -9,7 +9,7 @@ start)
 			mount -t tmpfs -o size=16m tmpfs /data
 		}
 	fi
-	mkdir -p /data/apps /data/etc /data/appdata
+	mkdir -p /data/apps /data/etc /data/appdata /data/home
 	;;
 stop)
 	sync

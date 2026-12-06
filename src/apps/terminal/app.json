@@ -1,0 +1,9 @@
+{
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "0.1",
+  "exec": "terminal",
+  "icon": "terminal",
+  "category": "outils",
+  "api": 1
+}
