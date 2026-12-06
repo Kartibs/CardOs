@@ -1,0 +1,1 @@
+root=/dev/mmcblk0p2 rootwait ro console=serial0,115200 quiet loglevel=3 vt.global_cursor_default=0 logo.nologo

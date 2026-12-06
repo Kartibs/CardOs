@@ -1,0 +1,9 @@
+{
+  "id": "power",
+  "name": "Éteindre",
+  "version": "0.1",
+  "exec": "poweroff.sh",
+  "icon": "power",
+  "category": "systeme",
+  "api": 1
+}

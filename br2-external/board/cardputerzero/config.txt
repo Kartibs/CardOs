@@ -1,0 +1,25 @@
+# CardOS - config.txt (firmware Raspberry Pi)
+start_file=start.elf
+fixup_file=fixup.dat
+kernel=Image
+arm_64bit=1
+
+# Boot plus rapide
+disable_splash=1
+boot_delay=0
+
+# Peu de memoire pour le GPU : pas de KMS/HDMI pour l'instant,
+# l'ecran interne est le seul framebuffer (/dev/fb0).
+gpu_mem=16
+
+dtparam=spi=on
+dtparam=i2c_arm=on
+dtparam=audio=off
+
+# Materiel CardputerZero (ecran ST7789V, clavier TCA8418, audio ES8389,
+# extenseur d'E/S, jauge BQ27220). Overlay fourni par m5stack-linux-dtoverlays.
+# A VERIFIER : nom exact du .dtbo installe dans overlays/ (cf. README).
+dtoverlay=cardputerzero
+
+# Console serie sur le header (debug) plutot que sur l'ecran
+enable_uart=1

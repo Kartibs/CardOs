@@ -1,0 +1,12 @@
+config BR2_PACKAGE_M5STACK_DTOVERLAYS
+	bool "m5stack-dtoverlays"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Pilotes hors arbre et overlay device tree de M5Stack pour le
+	  CardputerZero : ecran ST7789V (panel-mipi-dbi), clavier
+	  TCA8418, audio ES8389, extenseur d'E/S, jauge BQ27220.
+
+	  https://github.com/m5stack/m5stack-linux-dtoverlays
+
+comment "m5stack-dtoverlays needs a Linux kernel"
+	depends on !BR2_LINUX_KERNEL

@@ -1,0 +1,9 @@
+{
+  "id": "sysinfo",
+  "name": "Infos système",
+  "version": "0.1",
+  "exec": "sysinfo",
+  "icon": "settings",
+  "category": "systeme",
+  "api": 1
+}

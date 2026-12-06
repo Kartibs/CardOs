@@ -1,0 +1,16 @@
+#!/bin/sh
+# Lance wpa_supplicant si une config existe dans /data/etc.
+# Pour la creer : wpa_passphrase "MonSSID" "motdepasse" > /data/etc/wpa_supplicant.conf
+CONF=/data/etc/wpa_supplicant.conf
+
+case "$1" in
+start)
+	[ -f "$CONF" ] || exit 0
+	modprobe brcmfmac 2>/dev/null
+	wpa_supplicant -B -i wlan0 -c "$CONF" -P /var/run/wpa_supplicant.pid
+	;;
+stop)
+	[ -f /var/run/wpa_supplicant.pid ] && kill "$(cat /var/run/wpa_supplicant.pid)"
+	;;
+esac
+exit 0

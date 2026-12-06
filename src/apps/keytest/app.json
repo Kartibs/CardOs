@@ -1,0 +1,9 @@
+{
+  "id": "keytest",
+  "name": "Test clavier",
+  "version": "0.1",
+  "exec": "keytest",
+  "icon": "keyboard",
+  "category": "systeme",
+  "api": 1
+}

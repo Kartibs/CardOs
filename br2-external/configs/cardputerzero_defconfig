@@ -1,0 +1,72 @@
+# CardOS - CardputerZero (Raspberry Pi CM0 = BCM2710A1, Cortex-A53, 512 Mo)
+# Base : raspberrypizero2w_64_defconfig de Buildroot (meme SoC).
+
+# --- Architecture / toolchain ---
+BR2_aarch64=y
+BR2_cortex_a53=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_CCACHE=y
+
+# --- Systeme ---
+BR2_TARGET_GENERIC_HOSTNAME="cardos"
+BR2_TARGET_GENERIC_ISSUE="CardOS"
+BR2_INIT_BUSYBOX=y
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_EUDEV=y
+BR2_SYSTEM_DHCP="wlan0"
+# Login sur l'UART du header ; l'ecran appartient au lanceur.
+BR2_TARGET_GENERIC_GETTY_PORT="ttyS0"
+# Rootfs en lecture seule (robuste aux coupures de batterie)
+# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
+BR2_TARGET_TZ_INFO=y
+BR2_TARGET_LOCALTIME="Europe/Paris"
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/rootfs_overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/post-image.sh"
+
+# --- Noyau Raspberry Pi (meme branche que les images communautaires qui marchent) ---
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="$(call github,raspberrypi,linux,rpi-6.18.y)/linux-rpi-6.18.y.tar.gz"
+BR2_LINUX_KERNEL_DEFCONFIG="bcm2711"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/linux.fragment"
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="broadcom/bcm2710-rpi-zero-2-w broadcom/bcm2710-rpi-cm0"
+BR2_LINUX_KERNEL_DTB_OVERLAY_SUPPORT=y
+BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
+
+# --- Firmware de boot Pi ---
+BR2_PACKAGE_RPI_FIRMWARE=y
+BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/config.txt"
+BR2_PACKAGE_RPI_FIRMWARE_CMDLINE_FILE="$(BR2_EXTERNAL_CARDOS_PATH)/board/cardputerzero/cmdline.txt"
+
+# --- Wi-Fi / reseau ---
+BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
+BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_IW=y
+BR2_PACKAGE_DROPBEAR=y
+
+# --- Outils de debug utiles ---
+BR2_PACKAGE_EVTEST=y
+BR2_PACKAGE_I2C_TOOLS=y
+BR2_PACKAGE_E2FSPROGS=y
+BR2_PACKAGE_E2FSPROGS_RESIZE2FS=y
+
+# --- Police TTF (accents dans l'interface) ---
+BR2_PACKAGE_DEJAVU=y
+
+# --- Materiel CardputerZero + CardOS ---
+BR2_PACKAGE_M5STACK_DTOVERLAYS=y
+BR2_PACKAGE_CARDOS=y
+
+# --- Image ---
+BR2_TARGET_ROOTFS_EXT2=y
+BR2_TARGET_ROOTFS_EXT2_4=y
+BR2_TARGET_ROOTFS_EXT2_SIZE="256M"
+# BR2_TARGET_ROOTFS_TAR is not set
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_DTC=y

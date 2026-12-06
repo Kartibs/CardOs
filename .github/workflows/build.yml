@@ -1,0 +1,123 @@
+name: CardOS
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Branche LTS de Buildroot. Si elle n'existe pas, le job retombe sur master.
+  BUILDROOT_REF: "2026.02.x"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Controle rapide (~3 min) : tests unitaires + compilation contre le vrai LVGL,
+  # en version simulateur (SDL) et appareil (fbdev/evdev), sur x86.
+  # Les erreurs de code apparaissent ici bien avant la fin du build complet.
+  # ---------------------------------------------------------------------------
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependances
+        run: sudo apt-get update && sudo apt-get install -y cmake libsdl2-dev
+
+      - name: Tests unitaires (ASan + UBSan)
+        run: |
+          cmake -S src -B build-tests -DCARDOS_WITH_UI=OFF \
+                -DCMAKE_C_FLAGS="-fsanitize=address,undefined -g"
+          cmake --build build-tests -j
+          ctest --test-dir build-tests --output-on-failure
+
+      - name: Compilation simulateur (SDL)
+        run: |
+          cmake -S src -B build-sim -DCARDOS_TARGET=sim
+          cmake --build build-sim -j
+
+      - name: Compilation variante appareil (fbdev + evdev, x86)
+        run: |
+          cmake -S src -B build-dev -DCARDOS_TARGET=device \
+                -DLVGL_SOURCE_DIR="$(ls -d $PWD/build-sim/_deps/lvgl_src-src)"
+          cmake --build build-dev -j
+
+  # ---------------------------------------------------------------------------
+  # Image complete pour la carte SD (1 a 2 h la premiere fois, ensuite plus
+  # rapide grace aux caches de telechargements et de ccache).
+  # ---------------------------------------------------------------------------
+  image:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberer de la place disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - name: Dependances Buildroot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential rsync bc cpio unzip file wget \
+               python3 libssl-dev libncurses-dev xz-utils
+
+      - name: Recuperer Buildroot
+        run: |
+          git clone --depth 1 --branch "$BUILDROOT_REF" \
+              https://gitlab.com/buildroot.org/buildroot.git buildroot \
+          || git clone --depth 1 https://gitlab.com/buildroot.org/buildroot.git buildroot
+          git -C buildroot log -1 --format='Buildroot %h %cd'
+
+      - name: Cache des telechargements
+        uses: actions/cache@v4
+        with:
+          path: buildroot/dl
+          key: br-dl-${{ hashFiles('br2-external/configs/*', 'br2-external/package/**') }}
+          restore-keys: br-dl-
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: br-ccache-${{ github.sha }}
+          restore-keys: br-ccache-
+
+      - name: Configuration
+        working-directory: buildroot
+        run: make BR2_EXTERNAL="$GITHUB_WORKSPACE/br2-external" cardputerzero_defconfig
+
+      - name: Build
+        working-directory: buildroot
+        run: |
+          make -j$(nproc) 2>&1 | tee build.log | grep --line-buffered -E '^>>>|Error|error:'
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: Journal en cas d'echec
+        if: failure()
+        run: tail -n 300 buildroot/build.log
+
+      - name: Compresser l'image
+        run: |
+          mkdir -p out
+          xz -T0 -6 -c buildroot/output/images/sdcard.img > out/cardos-sdcard.img.xz
+          sha256sum out/cardos-sdcard.img.xz > out/cardos-sdcard.img.xz.sha256
+          ls -lh out
+
+      - name: Publier l'image (artefact du run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardos-sdcard
+          path: out/
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publier une release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
