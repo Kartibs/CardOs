@@ -2,8 +2,8 @@
 #
 # cardos : lanceur + libcardos + applis systeme
 #
-# Sources locales (../src). LVGL est recupere par la release de LVGL
-# telechargee par Buildroot (pas d'acces reseau pendant la compilation).
+# Sources locales (../src). LVGL vient du paquet cardos-lvgl (telecharge
+# par Buildroot), compile ici avec notre lv_conf.h.
 #
 ################################################################################
 
@@ -13,21 +13,11 @@ CARDOS_SITE_METHOD = local
 CARDOS_LICENSE = MIT
 CARDOS_INSTALL_STAGING = YES
 
-CARDOS_LVGL_VERSION = 9.2.2
-CARDOS_EXTRA_DOWNLOADS = \
-	https://github.com/lvgl/lvgl/archive/refs/tags/v$(CARDOS_LVGL_VERSION).tar.gz
-
-define CARDOS_EXTRACT_LVGL
-	mkdir -p $(@D)/third_party/lvgl
-	$(call suitable-extractor,v$(CARDOS_LVGL_VERSION).tar.gz) \
-		$(CARDOS_DL_DIR)/v$(CARDOS_LVGL_VERSION).tar.gz | \
-		$(TAR) --strip-components=1 -C $(@D)/third_party/lvgl $(TAR_OPTIONS) -
-endef
-CARDOS_POST_RSYNC_HOOKS += CARDOS_EXTRACT_LVGL
+CARDOS_DEPENDENCIES = cardos-lvgl
 
 CARDOS_CONF_OPTS = \
 	-DCARDOS_TARGET=device \
 	-DCARDOS_BUILD_TESTS=OFF \
-	-DLVGL_SOURCE_DIR=$(@D)/third_party/lvgl
+	-DLVGL_SOURCE_DIR=$(CARDOS_LVGL_DIR)
 
 $(eval $(cmake-package))

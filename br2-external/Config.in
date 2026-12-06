@@ -1,2 +1,3 @@
 source "$BR2_EXTERNAL_CARDOS_PATH/package/m5stack-dtoverlays/Config.in"
 source "$BR2_EXTERNAL_CARDOS_PATH/package/cardos/Config.in"
+source "$BR2_EXTERNAL_CARDOS_PATH/package/cardos-lvgl/Config.in"

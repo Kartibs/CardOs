@@ -73,18 +73,20 @@ jobs:
           || git clone --depth 1 https://gitlab.com/buildroot.org/buildroot.git buildroot
           git -C buildroot log -1 --format='Buildroot %h %cd'
 
-      - name: Cache des telechargements
-        uses: actions/cache@v4
+      # Caches restaures ici et sauvegardes a la fin MEME EN CAS D'ECHEC :
+      # un build qui casse apres 2 h ne repart pas de zero au suivant.
+      - name: Restaurer le cache des telechargements
+        uses: actions/cache/restore@v4
         with:
           path: buildroot/dl
-          key: br-dl-${{ hashFiles('br2-external/configs/*', 'br2-external/package/**') }}
+          key: br-dl-${{ github.run_id }}
           restore-keys: br-dl-
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - name: Restaurer le cache ccache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.buildroot-ccache
-          key: br-ccache-${{ github.sha }}
+          key: br-ccache-${{ github.run_id }}
           restore-keys: br-ccache-
 
       - name: Configuration
@@ -100,6 +102,20 @@ jobs:
       - name: Journal en cas d'echec
         if: failure()
         run: tail -n 300 buildroot/build.log
+
+      - name: Sauvegarder le cache des telechargements
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: buildroot/dl
+          key: br-dl-${{ github.run_id }}
+
+      - name: Sauvegarder le cache ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: br-ccache-${{ github.run_id }}
 
       - name: Compresser l'image
         run: |

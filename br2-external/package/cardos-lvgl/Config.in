@@ -1,0 +1,5 @@
+config BR2_PACKAGE_CARDOS_LVGL
+	bool
+	help
+	  Sources de LVGL pour CardOS (compilees par le paquet cardos
+	  avec son lv_conf.h ; rien n'est installe par ce paquet).
