@@ -35,13 +35,13 @@ jobs:
       - name: Compilation simulateur (SDL)
         run: |
           cmake -S src -B build-sim -DCARDOS_TARGET=sim
-          cmake --build build-sim -j
+          cmake --build build-sim -j -- -k
 
       - name: Compilation variante appareil (fbdev + evdev, x86)
         run: |
           cmake -S src -B build-dev -DCARDOS_TARGET=device \
                 -DLVGL_SOURCE_DIR="$(ls -d $PWD/build-sim/_deps/lvgl_src-src)"
-          cmake --build build-dev -j
+          cmake --build build-dev -j -- -k
 
   # ---------------------------------------------------------------------------
   # Image complete pour la carte SD (1 a 2 h la premiere fois, ensuite plus

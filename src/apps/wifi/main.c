@@ -186,14 +186,14 @@ static void start_connect(const char *psk)
     snprintf(id, sizeof(id), "%d", g_target_id);
 
     wifi_hex(g_target.ssid, g_target.ssid_len, hex, sizeof(hex));
-    if (wpa(out, sizeof(out), "set_network", id, "ssid", hex, NULL)) goto fail;
+    if (wpa(out, sizeof(out), "set_network", id, "ssid", hex)) goto fail;
     if (g_target.secured) {
         snprintf(quoted, sizeof(quoted), "\"%s\"", psk);
-        if (wpa(out, sizeof(out), "set_network", id, "psk", quoted, NULL)) goto fail;
-        wpa(out, sizeof(out), "set_network", id, "key_mgmt", "WPA-PSK SAE", NULL);
-        wpa(out, sizeof(out), "set_network", id, "ieee80211w", "1", NULL);
+        if (wpa(out, sizeof(out), "set_network", id, "psk", quoted)) goto fail;
+        wpa(out, sizeof(out), "set_network", id, "key_mgmt", "WPA-PSK SAE");
+        wpa(out, sizeof(out), "set_network", id, "ieee80211w", "1");
     } else {
-        if (wpa(out, sizeof(out), "set_network", id, "key_mgmt", "NONE", NULL)) goto fail;
+        if (wpa(out, sizeof(out), "set_network", id, "key_mgmt", "NONE")) goto fail;
     }
     if (wpa(out, sizeof(out), "select_network", id, NULL, NULL)) goto fail;
 
