@@ -11,6 +11,13 @@ start)
 			echo
 			echo "=== Etat a $(cut -d' ' -f1 /proc/uptime) s"
 			echo "--- modules"; lsmod
+			echo "--- modules installes"; ls /lib/modules/ 2>&1
+			K=/lib/modules/$(uname -r)
+			ls -la "$K" 2>&1 | head -20
+			echo "nb .ko : $(find /lib/modules -name '*.ko*' 2>/dev/null | wc -l)"
+			find /lib/modules -name 'm5ioe1*' -o -name 'panel-mipi*' -o -name 'brcmfmac*' 2>/dev/null
+			echo "--- essai modprobe"; ls -l /sbin/modprobe; modprobe -v m5ioe1 2>&1; modprobe -v brcmfmac 2>&1
+			echo "--- journal des modules M5Stack"; cat /boot/cardos-modules.log 2>&1
 			echo "--- framebuffers"; ls -l /dev/fb* 2>&1; cat /sys/class/graphics/fb*/name 2>&1
 			echo "--- entrees"; cat /proc/bus/input/devices
 			echo "--- i2c"; ls /sys/bus/i2c/devices/ 2>&1
