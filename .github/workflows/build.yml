@@ -133,6 +133,7 @@ jobs:
             mdir -i "$IMG@@$((START*512))" "::/$f" >/dev/null || { echo "MANQUANT : $f"; exit 1; }
           done
           echo "Fichiers de boot : OK"
+          [ "$START" -ge 2048 ] || { echo "Partition de boot mal alignee (secteur $START)"; exit 1; }
 
       - name: Compresser l'image
         run: |
