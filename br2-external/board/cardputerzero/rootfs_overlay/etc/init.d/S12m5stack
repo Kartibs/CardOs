@@ -7,7 +7,9 @@
 # (un module par ligne ; "#" pour commenter).
 LOG=/boot/cardos-modules.log
 LIST=/boot/cardos-modules.txt
-DEFAULT="m5ioe1 tca8418_keypad_m5stack pwm_bl_m5stack panel-mipi-dbi-m bq27xxx_battery_i2c es8389_m5stack simple-amplifier cardputerzero-audio"
+# gpio-forwarder fournit la 3e ligne CS du bus SPI0 : sans lui, le controleur
+# SPI reste en attente (-EPROBE_DEFER) et l'ecran n'apparait jamais.
+DEFAULT="m5ioe1 gpio-forwarder tca8418_keypad_m5stack pwm_bl_m5stack panel-mipi-dbi-m bq27xxx_battery_i2c es8389_m5stack cardputerzero-audio"
 
 log() {
 	if mountpoint -q /boot; then echo "$(cut -d' ' -f1 /proc/uptime) $*" >> "$LOG"; sync; fi
