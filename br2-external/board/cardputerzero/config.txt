@@ -28,3 +28,7 @@ dtoverlay=cardputerzero-battery
 # du firmware de boot sur cette meme UART.
 enable_uart=1
 uart_2ndstage=1
+
+# Port USB-C en mode peripherique : console serie USB (ttyGS0) vue comme
+# un port COM par le PC, sans adaptateur.
+dtoverlay=dwc2,dr_mode=peripheral
