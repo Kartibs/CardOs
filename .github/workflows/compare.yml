@@ -1,0 +1,94 @@
+name: Comparer avec l'image officielle
+
+# Lance a la main : telecharge l'image officielle M5Stack et la derniere image
+# CardOS, puis compare partitions, fichiers de boot, config.txt, cmdline.txt,
+# overlays et noyau. Rapport dans le journal et en artefact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cardos_run:
+        description: "Id du run CardOS dont prendre l'image"
+        required: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Outils
+        run: sudo apt-get update && sudo apt-get install -y mtools device-tree-compiler xz-utils e2tools file
+
+      - name: Image officielle
+        run: |
+          mkdir -p off && cd off
+          curl -fL --retry 3 -o off.img.xz \
+            https://cardputer-zero-repo.oss-cn-shenzhen.aliyuncs.com/cardputerzero-trixie-arm64-latest.img.xz
+          xz -d off.img.xz
+          ls -l off.img
+
+      - name: Image CardOS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ours && cd ours
+          gh run download "${{ inputs.cardos_run }}" -R "${{ github.repository }}" -n cardos-sdcard -D .
+          xz -d cardos-sdcard.img.xz
+          mv cardos-sdcard.img ours.img
+
+      - name: Extraire et comparer
+        run: |
+          set -u
+          report=report.txt
+          : > $report
+          extract() {   # $1 = image, $2 = dossier de sortie
+            local img=$1 out=$2
+            mkdir -p $out
+            echo "===== $img : partitions" >> $report
+            sfdisk -l $img >> $report
+            local start=$(sfdisk -J $img | python3 -c "import json,sys;print(json.load(sys.stdin)['partitiontable']['partitions'][0]['start'])")
+            local off=$((start*512))
+            echo "===== $img : boot (secteur $start), type FAT :" >> $report
+            dd if=$img bs=512 skip=$start count=1 status=none | file - >> $report
+            mdir -/ -i "$img@@$off" :: > $out/listing.txt || true
+            mkdir -p $out/boot
+            mcopy -s -n -i "$img@@$off" '::/*' $out/boot/
+          }
+          extract off/off.img O
+          extract ours/ours.img C
+
+          {
+            echo; echo "===== Fichiers a la racine de boot (officielle)"; ls -la O/boot
+            echo; echo "===== Fichiers a la racine de boot (CardOS)"; ls -la C/boot
+            echo; echo "===== config.txt officiel"; cat O/boot/config.txt
+            echo; echo "===== cmdline.txt officiel"; cat O/boot/cmdline.txt
+            echo; echo "===== config.txt CardOS"; cat C/boot/config.txt
+            echo; echo "===== cmdline.txt CardOS"; cat C/boot/cmdline.txt
+            for f in bootcode.bin start.elf fixup.dat; do
+              echo; echo "===== $f"; md5sum O/boot/$f C/boot/$f 2>&1
+              strings O/boot/$f 2>/dev/null | grep -m1 -E "VC_BUILD_ID_TIME|20[0-9]{2}" ; strings C/boot/$f 2>/dev/null | grep -m1 -E "VC_BUILD_ID_TIME|20[0-9]{2}"
+            done
+            echo; echo "===== Noyaux"
+            for k in O/boot/kernel8.img O/boot/kernel*.img C/boot/Image; do [ -f "$k" ] && { echo "$k"; file "$k"; strings "$k" | grep -m1 "Linux version"; }; done
+            echo; echo "===== DTB CM0"
+            ls -l O/boot/bcm2710-rpi-cm0.dtb C/boot/bcm2710-rpi-cm0.dtb
+            echo; echo "===== Overlays M5Stack officiels"
+            ls -l O/boot/overlays | grep -iE "cardputer|m5|st77|tca|bq27" || true
+            echo; echo "===== Overlay officiel decompile (debut)"
+            [ -f O/boot/overlays/cardputerzero-overlay.dtbo ] && dtc -I dtb -O dts O/boot/overlays/cardputerzero-overlay.dtbo 2>/dev/null | head -80
+            echo; echo "===== Notre overlay decompile (debut)"
+            dtc -I dtb -O dts C/boot/overlays/cardputerzero.dtbo 2>/dev/null | head -80
+          } >> $report 2>&1
+          cat $report
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparaison
+          path: |
+            report.txt
+            O/boot/config.txt
+            O/boot/cmdline.txt
+            O/listing.txt
+            C/listing.txt
