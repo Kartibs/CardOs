@@ -40,7 +40,7 @@ jobs:
 
       - name: Extraire et comparer
         run: |
-          set -u
+          set +e
           report=report.txt
           : > $report
           extract() {   # $1 = image, $2 = dossier de sortie
@@ -52,9 +52,10 @@ jobs:
             local off=$((start*512))
             echo "===== $img : boot (secteur $start), type FAT :" >> $report
             dd if=$img bs=512 skip=$start count=1 status=none | file - >> $report
-            mdir -/ -i "$img@@$off" :: > $out/listing.txt || true
+            mdir -/ -i "$img@@$off" :: > $out/listing.txt 2>>$report
             mkdir -p $out/boot
-            mcopy -s -n -i "$img@@$off" '::/*' $out/boot/
+            mcopy -s -n -i "$img@@$off" '::/*' $out/boot/ 2>>$report
+            echo "copie $out : $(find $out/boot -type f | wc -l) fichiers" >> $report
           }
           extract off/off.img O
           extract ours/ours.img C
@@ -82,6 +83,7 @@ jobs:
             dtc -I dtb -O dts C/boot/overlays/cardputerzero.dtbo 2>/dev/null | head -80
           } >> $report 2>&1
           cat $report
+          exit 0
 
       - uses: actions/upload-artifact@v4
         with:
