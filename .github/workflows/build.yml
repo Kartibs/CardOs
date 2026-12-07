@@ -117,6 +117,23 @@ jobs:
           path: ~/.buildroot-ccache
           key: br-ccache-${{ github.run_id }}
 
+      - name: Verifier le contenu de l'image
+        run: |
+          IMG=buildroot/output/images/sdcard.img
+          sudo apt-get install -y mtools >/dev/null
+          sfdisk -l "$IMG"
+          START=$(sfdisk -J "$IMG" | python3 -c "import json,sys;print(json.load(sys.stdin)['partitiontable']['partitions'][0]['start'])")
+          echo "--- Partition de boot (secteur $START)"
+          mdir -i "$IMG@@$((START*512))" ::
+          mdir -i "$IMG@@$((START*512))" ::/overlays | grep -i cardputer
+          mtype -i "$IMG@@$((START*512))" ::/config.txt
+          mtype -i "$IMG@@$((START*512))" ::/cmdline.txt
+          for f in bootcode.bin start.elf fixup.dat Image config.txt cmdline.txt \
+                   bcm2710-rpi-cm0.dtb overlays/cardputerzero.dtbo overlays/cardputerzero-battery.dtbo; do
+            mdir -i "$IMG@@$((START*512))" "::/$f" >/dev/null || { echo "MANQUANT : $f"; exit 1; }
+          done
+          echo "Fichiers de boot : OK"
+
       - name: Compresser l'image
         run: |
           mkdir -p out
