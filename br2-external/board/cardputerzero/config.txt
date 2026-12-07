@@ -8,9 +8,9 @@ arm_64bit=1
 disable_splash=1
 boot_delay=0
 
-# Peu de memoire pour le GPU : pas de KMS/HDMI pour l'instant,
-# l'ecran interne est le seul framebuffer (/dev/fb0).
-gpu_mem=16
+# Memoire GPU : 16 Mo fait basculer le firmware sur start_cd.elf, absent de
+# la carte -> pas de boot du tout. 64 Mo reste compatible avec start.elf.
+gpu_mem=64
 
 dtparam=spi=on
 dtparam=i2c_arm=on
@@ -24,5 +24,7 @@ dtparam=audio=off
 dtoverlay=cardputerzero
 dtoverlay=cardputerzero-battery
 
-# Console serie sur le header (debug) plutot que sur l'ecran
+# Debug : console serie (GPIO14 TX / GPIO15 RX, 115200 bauds) et messages
+# du firmware de boot sur cette meme UART.
 enable_uart=1
+uart_2ndstage=1
