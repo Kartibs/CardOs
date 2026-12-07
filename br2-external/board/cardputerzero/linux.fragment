@@ -45,3 +45,8 @@ CONFIG_SND_SOC_SIMPLE_AMPLIFIER=m
 
 # Overlays a chaud
 CONFIG_OF_OVERLAY=y
+
+# Modules non compresses : bcm2711_defconfig les compresse en xz, mais le
+# modprobe de Buildroot (kmod sans xz) ne sait pas les lire -> aucun pilote
+# ne se chargeait (ecran, clavier, Wi-Fi).
+# CONFIG_MODULE_COMPRESS is not set
