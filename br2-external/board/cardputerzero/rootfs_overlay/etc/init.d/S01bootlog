@@ -16,6 +16,22 @@ start)
 		echo "--- dmesg"; dmesg
 	} > "$LOG" 2>&1
 	sync
+	# Instantanes toutes les 3 s pendant 90 s : si le systeme se fige,
+	# BOOT/cardos-snap.log montre ou il en etait.
+	(
+		i=0
+		while [ $i -lt 30 ]; do
+			sleep 3
+			{
+				echo "=== Instantane a $(cut -d' ' -f1 /proc/uptime) s"
+				echo "--- processus"; ps
+				echo "--- modules"; cut -d' ' -f1 /proc/modules | tr '\n' ' '; echo
+				echo "--- fin du dmesg"; dmesg | tail -n 60
+			} > /boot/cardos-snap.log 2>&1
+			sync
+			i=$((i+1))
+		done
+	) &
 	;;
 esac
 exit 0

@@ -171,6 +171,28 @@ static void kbd_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     data->state = last_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
+/* Framebuffer de l'ecran integre. /dev/fb0 est souvent celui du firmware
+ * (HDMI, "BCM2708 FB") : on prend /dev/fb_lcd (regle udev M5Stack), sinon le
+ * premier framebuffer qui n'est pas celui du firmware. */
+static void find_fb(char *out, size_t len)
+{
+    const char *env = getenv("CARDOS_FB");
+    if (env && *env) { snprintf(out, len, "%s", env); return; }
+    if (!access("/dev/fb_lcd", F_OK)) { snprintf(out, len, "/dev/fb_lcd"); return; }
+    for (int i = 0; i < 8; i++) {
+        char path[64], name[64] = "";
+        snprintf(path, sizeof(path), "/sys/class/graphics/fb%d/name", i);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        if (!fgets(name, sizeof(name), f)) name[0] = '\0';
+        fclose(f);
+        if (strstr(name, "BCM2708")) continue;
+        snprintf(out, len, "/dev/fb%d", i);
+        return;
+    }
+    snprintf(out, len, "/dev/fb0");
+}
+
 /* Empeche la console noyau de dessiner par-dessus le framebuffer */
 static void tty_graphics(bool on)
 {
@@ -197,10 +219,12 @@ int cardos_platform_init(const char *title)
     lv_indev_set_group(kb, g_group);
 #else
     (void)title;
-    const char *fb = getenv("CARDOS_FB");
+    char fb[64];
+    find_fb(fb, sizeof(fb));
+    fprintf(stderr, "cardos: ecran %s\n", fb);
     g_disp = lv_linux_fbdev_create();
     if (!g_disp) return -1;
-    lv_linux_fbdev_set_file(g_disp, fb && *fb ? fb : "/dev/fb0");
+    lv_linux_fbdev_set_file(g_disp, fb);
     tty_graphics(true);
     kbd_open();
     lv_indev_t *kb = lv_indev_create();

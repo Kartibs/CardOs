@@ -8,9 +8,11 @@ start)
 	# Les pilotes de l'ecran et du clavier sont des modules charges par udev.
 	# Filet de securite si l'autoload du panneau ne marche pas (cf. PR #17
 	# de m5stack-linux-dtoverlays) :
-	[ -e /dev/fb0 ] || modprobe -q panel-mipi-dbi-m 2>/dev/null
+	# /dev/fb0 est le framebuffer HDMI du firmware : on attend celui de l'ecran
+	# integre, /dev/fb_lcd (lien cree par la regle udev de M5Stack).
+	[ -e /dev/fb_lcd ] || modprobe -q panel-mipi-dbi-m 2>/dev/null
 	i=0
-	while [ ! -e /dev/fb0 ] && [ $i -lt 50 ]; do usleep 100000; i=$((i+1)); done
+	while [ ! -e /dev/fb_lcd ] && [ $i -lt 100 ]; do usleep 100000; i=$((i+1)); done
 	start-stop-daemon -S -b -m -p "$PIDFILE" -x /bin/sh -- -c \
 		"while true; do $DAEMON >>/var/log/cardos.log 2>&1; sleep 1; done"
 	;;
