@@ -1,0 +1,33 @@
+#!/bin/sh
+# Charge les pilotes M5Stack un par un. Avant chaque chargement, la ligne est
+# ecrite et synchronisee sur BOOT/cardos-modules.log : si le systeme se fige,
+# la derniere ligne "chargement" designe le coupable.
+#
+# Liste et ordre modifiables sans recompiler : BOOT/cardos-modules.txt
+# (un module par ligne ; "#" pour commenter).
+LOG=/boot/cardos-modules.log
+LIST=/boot/cardos-modules.txt
+DEFAULT="m5ioe1 tca8418_keypad_m5stack pwm_bl_m5stack panel-mipi-dbi-m bq27xxx_battery_i2c es8389_m5stack simple-amplifier cardputerzero-audio"
+
+log() {
+	if mountpoint -q /boot; then echo "$(cut -d' ' -f1 /proc/uptime) $*" >> "$LOG"; sync; fi
+}
+
+case "$1" in
+start)
+	: > "$LOG" 2>/dev/null
+	if [ -f "$LIST" ]; then
+		MODS=$(sed 's/#.*//' "$LIST" | tr -d '\r')
+	else
+		MODS=$DEFAULT
+	fi
+	for m in $MODS; do
+		log "chargement $m"
+		modprobe "$m" >>"$LOG" 2>&1
+		log "fin $m (code $?)"
+		sleep 1
+	done
+	log "tous les modules traites"
+	;;
+esac
+exit 0
