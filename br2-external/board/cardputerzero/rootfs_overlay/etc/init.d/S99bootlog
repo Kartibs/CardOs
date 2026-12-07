@@ -1,0 +1,27 @@
+#!/bin/sh
+# Complete BOOT/cardos-boot.log ~20 s apres le lancement du lanceur.
+LOG=/boot/cardos-boot.log
+
+case "$1" in
+start)
+	mountpoint -q /boot || exit 0
+	(
+		sleep 20
+		{
+			echo
+			echo "=== Etat a $(cut -d' ' -f1 /proc/uptime) s"
+			echo "--- modules"; lsmod
+			echo "--- framebuffers"; ls -l /dev/fb* 2>&1; cat /sys/class/graphics/fb*/name 2>&1
+			echo "--- entrees"; cat /proc/bus/input/devices
+			echo "--- i2c"; ls /sys/bus/i2c/devices/ 2>&1
+			echo "--- spi"; ls /sys/bus/spi/devices/ 2>&1
+			echo "--- reseau"; ip addr 2>&1
+			echo "--- processus"; ps
+			echo "--- lanceur (stderr)"; cat /var/log/cardos.log 2>&1
+			echo "--- dmesg depuis le debut"; dmesg
+		} >> "$LOG" 2>&1
+		sync
+	) &
+	;;
+esac
+exit 0

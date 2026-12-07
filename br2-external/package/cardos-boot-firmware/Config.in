@@ -1,0 +1,8 @@
+config BR2_PACKAGE_CARDOS_BOOT_FIRMWARE
+	bool "cardos-boot-firmware"
+	depends on BR2_PACKAGE_RPI_FIRMWARE
+	help
+	  Remplace bootcode.bin, start.elf et fixup.dat du paquet
+	  rpi-firmware par une version plus recente du firmware Raspberry Pi
+	  (celle de Buildroot date de decembre 2025 ; l'image officielle du
+	  CardputerZero en utilise une plus recente).

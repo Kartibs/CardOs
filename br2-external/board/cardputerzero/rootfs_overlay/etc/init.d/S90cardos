@@ -12,7 +12,7 @@ start)
 	i=0
 	while [ ! -e /dev/fb0 ] && [ $i -lt 50 ]; do usleep 100000; i=$((i+1)); done
 	start-stop-daemon -S -b -m -p "$PIDFILE" -x /bin/sh -- -c \
-		"while true; do $DAEMON; sleep 1; done"
+		"while true; do $DAEMON >>/var/log/cardos.log 2>&1; sleep 1; done"
 	;;
 stop)
 	start-stop-daemon -K -p "$PIDFILE"

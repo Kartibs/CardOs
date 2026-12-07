@@ -11,8 +11,14 @@ if ! grep -q '/data' "${TARGET_DIR}/etc/fstab"; then
 fi
 if ! grep -q '/boot' "${TARGET_DIR}/etc/fstab"; then
 	mkdir -p "${TARGET_DIR}/boot"
-	echo '/dev/mmcblk0p1	/boot	vfat	ro,noauto	0	0' >> "${TARGET_DIR}/etc/fstab"
+	echo '/dev/mmcblk0p1	/boot	vfat	rw,noauto,sync	0	0' >> "${TARGET_DIR}/etc/fstab"
 fi
 
 # Rootfs en lecture seule : la config Wi-Fi vit dans /data.
 ln -sfn /data/etc/wpa_supplicant.conf "${TARGET_DIR}/etc/wpa_supplicant.conf"
+
+# Ethernet (adaptateur USB integre) : DHCP en tache de fond, pour retrouver
+# la carte sur le reseau et s'y connecter en SSH meme sans ecran.
+if ! grep -q 'eth0' "${TARGET_DIR}/etc/network/interfaces" 2>/dev/null; then
+	printf '\nauto eth0\niface eth0 inet dhcp\n\tudhcpc_opts -b -t 5\n' >> "${TARGET_DIR}/etc/network/interfaces"
+fi

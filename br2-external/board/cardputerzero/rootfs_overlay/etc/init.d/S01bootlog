@@ -1,0 +1,21 @@
+#!/bin/sh
+# Journal de demarrage ecrit sur la partition BOOT (FAT), lisible sous Windows :
+#   BOOT/cardos-boot.log
+# Sert a diagnostiquer sans ecran ni console serie. Ecrit tres tot (preuve que
+# Linux demarre), puis complete par S99bootlog une fois le lanceur lance.
+LOG=/boot/cardos-boot.log
+
+case "$1" in
+start)
+	mkdir -p /boot
+	mount -t vfat -o rw,sync /dev/mmcblk0p1 /boot 2>/dev/null || exit 0
+	{
+		echo "=== CardOS : Linux a demarre ($(cat /proc/uptime | cut -d' ' -f1) s apres le noyau)"
+		uname -a
+		echo "--- cmdline"; cat /proc/cmdline
+		echo "--- dmesg"; dmesg
+	} > "$LOG" 2>&1
+	sync
+	;;
+esac
+exit 0
