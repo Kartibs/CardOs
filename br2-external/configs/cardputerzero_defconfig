@@ -14,8 +14,9 @@ BR2_TARGET_GENERIC_ISSUE="CardOS"
 BR2_INIT_BUSYBOX=y
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_EUDEV=y
 # DHCP du Wi-Fi gere par /etc/init.d/S35wifi (udhcpc en tache de fond)
-# Login sur l'UART du header ; l'ecran appartient au lanceur.
-BR2_TARGET_GENERIC_GETTY_PORT="ttyS0"
+# Login sur /dev/console = derniere console de cmdline.txt (serial0). Le nom
+# reel de l'UART (ttyS0 ou ttyAMA0) depend du modele : on ne le fige pas.
+BR2_TARGET_GENERIC_GETTY_PORT="console"
 # Rootfs en lecture seule (robuste aux coupures de batterie)
 # BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
 BR2_TARGET_TZ_INFO=y
