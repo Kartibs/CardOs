@@ -4,6 +4,7 @@
 CONF=/data/etc/wpa_supplicant.conf
 WPA_PID=/var/run/wpa_supplicant.pid
 DHCP_PID=/var/run/udhcpc.wlan0.pid
+CLI_PID=/var/run/wpa_cli.wlan0.pid
 
 case "$1" in
 start)
@@ -23,8 +24,14 @@ start)
 	wpa_supplicant -B -i wlan0 -c "$CONF" -P "$WPA_PID"
 	# -b : passe en arriere-plan sans bail, et reessaie indefiniment
 	udhcpc -b -S -i wlan0 -p "$DHCP_PID" -A 5 >/dev/null 2>&1
+	# Reconnexion (partage de connexion du telephone) : DHCP relance a chaque
+	# connexion, adresse retiree a la deconnexion
+	i=0
+	while [ ! -e /var/run/wpa_supplicant/wlan0 ] && [ $i -lt 30 ]; do usleep 100000; i=$((i+1)); done
+	wpa_cli -i wlan0 -a /usr/libexec/cardos/wifi-event -B -P "$CLI_PID"
 	;;
 stop)
+	[ -f "$CLI_PID" ] && kill "$(cat "$CLI_PID")" 2>/dev/null
 	[ -f "$DHCP_PID" ] && kill "$(cat "$DHCP_PID")" 2>/dev/null
 	[ -f "$WPA_PID" ] && kill "$(cat "$WPA_PID")" 2>/dev/null
 	;;

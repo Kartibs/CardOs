@@ -1,0 +1,26 @@
+#!/bin/sh
+# Appele par "wpa_cli -a" a chaque changement d'etat du Wi-Fi.
+#   $1 = interface, $2 = CONNECTED ou DISCONNECTED
+# Le partage de connexion d'un telephone change souvent de sous-reseau :
+# a chaque connexion on relance udhcpc pour obtenir une adresse tout de suite.
+IF="$1"
+PID="/var/run/udhcpc.$IF.pid"
+
+stop_dhcp() {
+	[ -f "$PID" ] || return
+	P=$(cat "$PID")
+	kill "$P" 2>/dev/null
+	i=0
+	while kill -0 "$P" 2>/dev/null && [ $i -lt 20 ]; do usleep 50000; i=$((i+1)); done
+}
+
+case "$2" in
+CONNECTED)
+	stop_dhcp
+	udhcpc -b -S -i "$IF" -p "$PID" -A 5 >/dev/null 2>&1
+	;;
+DISCONNECTED)
+	ip addr flush dev "$IF" 2>/dev/null
+	;;
+esac
+exit 0

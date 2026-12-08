@@ -29,8 +29,17 @@ set_target_properties(cardos_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CARDOS_BUILD_TESTS)
     enable_testing()
     add_executable(test_cardos tests/test_cardos.c tests/test_apps.c
-        apps/wifi/wifi_core.c apps/files/files_core.c apps/terminal/term_core.c)
-    target_include_directories(test_cardos PRIVATE apps/wifi apps/files apps/terminal)
+        apps/wifi/wifi_core.c apps/files/files_core.c apps/terminal/term_core.c
+        apps/remote/remote_core.c)
+    target_include_directories(test_cardos PRIVATE apps/wifi apps/files apps/terminal apps/remote)
+
+    # Serveur de la telecommande compile pour le PC : teste par tests/test_remote.py
+    add_executable(cardos-remoted-host apps/remote/remoted.c apps/remote/remote_core.c)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_test(NAME remote COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_remote.py
+                 $<TARGET_FILE:cardos-remoted-host> ${CMAKE_CURRENT_SOURCE_DIR}/apps/remote/www)
+    endif()
     target_link_libraries(test_cardos cardos_core)
     add_test(NAME cardos COMMAND test_cardos ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 endif()
@@ -115,6 +124,14 @@ cardos_add_app(terminal apps/terminal/main.c apps/terminal/term_core.c)
 target_link_libraries(terminal util)
 cardos_add_script_app(power poweroff.sh)
 
+# Telecommande : appli (QR code) + serveur cardos-remoted + page web
+cardos_add_app(remote apps/remote/main.c)
+add_executable(cardos-remoted apps/remote/remoted.c apps/remote/remote_core.c)
+set_target_properties(cardos-remoted PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CARDOS_APPS_BUILD_DIR}/remote")
+install(TARGETS cardos-remoted RUNTIME DESTINATION ${CARDOS_APPS_INSTALL_DIR}/remote)
+file(COPY apps/remote/www DESTINATION "${CARDOS_APPS_BUILD_DIR}/remote")
+install(DIRECTORY apps/remote/www DESTINATION ${CARDOS_APPS_INSTALL_DIR}/remote)
+
 # --- En-tetes pour compiler des applis hors de ce depot --------------------
 install(FILES lib/cardos.h lib/cardos_ui.h config/lv_conf.h DESTINATION include/cardos)
 install(FILES "${LVGL_SOURCE_DIR}/lvgl.h" DESTINATION include/cardos)
@@ -125,5 +142,5 @@ install(DIRECTORY "${LVGL_SOURCE_DIR}/src" DESTINATION include/cardos
 add_custom_target(run
     COMMAND ${CMAKE_COMMAND} -E env CARDOS_APP_PATH=${CARDOS_APPS_BUILD_DIR} CARDOS_WIFI_FAKE=1
             CARDOS_DATA_ROOT=${CMAKE_BINARY_DIR}/appdata $<TARGET_FILE:cardos-launcher>
-    DEPENDS cardos-launcher sysinfo keytest wifi files terminal
+    DEPENDS cardos-launcher sysinfo keytest wifi files terminal remote
     USES_TERMINAL)

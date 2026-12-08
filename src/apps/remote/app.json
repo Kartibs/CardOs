@@ -1,0 +1,9 @@
+{
+  "id": "remote",
+  "name": "Télécommande",
+  "version": "0.1",
+  "exec": "remote",
+  "icon": "call",
+  "category": "outils",
+  "api": 1
+}

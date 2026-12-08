@@ -58,6 +58,13 @@ static char g_kbd_path[64];
 static bool g_shift;
 static bool g_kbd_internal;   /* clavier integre (couche Sym M5Stack) */
 
+/* Clavier virtuel de la telecommande (uinput, cree par cardos-remoted) :
+ * ouvert en plus du clavier integre, des qu'il apparait. */
+#define REMOTE_KBD_NAME "cardos-remote"
+static int g_rem_fd = -1;
+static bool g_rem_shift;
+static uint32_t g_rem_scan;
+
 #define QLEN 32
 static struct { uint32_t key; bool pressed; } g_q[QLEN];
 static unsigned g_qh, g_qt;
@@ -65,6 +72,11 @@ static unsigned g_qh, g_qt;
 static bool test_bit(const unsigned long *bits, int bit)
 {
     return bits[bit / (8 * sizeof(long))] & (1UL << (bit % (8 * sizeof(long))));
+}
+
+static bool is_remote_name(const char *name)
+{
+    return !strncmp(name, REMOTE_KBD_NAME, sizeof(REMOTE_KBD_NAME) - 1);
 }
 
 static bool is_internal_name(const char *name)
@@ -96,6 +108,7 @@ static int find_keyboard(char *out, size_t len)
         ioctl(fd, EVIOCGNAME(sizeof(name)), name);
         close(fd);
         if (!test_bit(keys, KEY_ENTER) || !test_bit(keys, KEY_A)) continue;
+        if (is_remote_name(name)) continue; /* ouvert a part (remote_poll) */
         int score = 1;
         if (is_internal_name(name))
             score = 2; /* clavier integre prioritaire */
@@ -123,6 +136,39 @@ static void kbd_open(void)
     g_shift = false;
 }
 
+static void remote_close(void)
+{
+    if (g_rem_fd >= 0) {
+        ioctl(g_rem_fd, EVIOCGRAB, 0);
+        close(g_rem_fd);
+        g_rem_fd = -1;
+    }
+    g_rem_scan = 0;
+}
+
+/* Cherche le clavier de la telecommande (au plus une fois par seconde). */
+static void remote_poll(void)
+{
+    if (g_rem_fd >= 0) return;
+    uint32_t now = tick_ms();
+    if (g_rem_scan && now - g_rem_scan < 1000) return;
+    g_rem_scan = now ? now : 1;
+    for (int i = 0; i < 32; i++) {
+        char path[64], name[64] = "";
+        snprintf(path, sizeof(path), "/sys/class/input/event%d/device/name", i);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        if (!fgets(name, sizeof(name), f)) name[0] = '\0';
+        fclose(f);
+        if (!is_remote_name(name)) continue;
+        snprintf(path, sizeof(path), "/dev/input/event%d", i);
+        g_rem_fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (g_rem_fd >= 0) ioctl(g_rem_fd, EVIOCGRAB, 1);
+        g_rem_shift = false;
+        return;
+    }
+}
+
 static void kbd_close(void)
 {
     if (g_kbd_fd >= 0) {
@@ -130,6 +176,7 @@ static void kbd_close(void)
         close(g_kbd_fd);
         g_kbd_fd = -1;
     }
+    remote_close();
 }
 
 static void q_push(uint32_t key, bool pressed)
@@ -141,26 +188,37 @@ static void q_push(uint32_t key, bool pressed)
     g_qh = next;
 }
 
+/* Lit les evenements d'un clavier et les met dans la file.
+ * Retourne false si le peripherique a disparu. */
+static bool kbd_drain(int fd, bool *shift, bool internal)
+{
+    struct input_event ev;
+    ssize_t n;
+    while ((n = read(fd, &ev, sizeof(ev))) == (ssize_t)sizeof(ev)) {
+        if (ev.type != EV_KEY) continue;
+        if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
+            *shift = ev.value != 0;
+        unsigned fl = (*shift ? CARDOS_KM_SHIFT : 0) | (g_text_mode ? CARDOS_KM_TEXT : 0) |
+                      (internal ? CARDOS_KM_CARDPUTER : 0);
+        uint32_t k = cardos_keymap(ev.code, fl);
+        if (g_raw_cb) g_raw_cb(ev.code, ev.value, k);
+        if (!k || ev.value == 2) continue; /* LVGL gere la repetition */
+        q_push(k, ev.value == 1);
+    }
+    return !(n < 0 && errno != EAGAIN && errno != EINTR);
+}
+
 static void kbd_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
     static uint32_t last_key;
     static bool last_pressed;
 
-    if (g_kbd_fd >= 0) {
-        struct input_event ev;
-        while (read(g_kbd_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
-            if (ev.type != EV_KEY) continue;
-            if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT)
-                g_shift = ev.value != 0;
-            unsigned fl = (g_shift ? CARDOS_KM_SHIFT : 0) | (g_text_mode ? CARDOS_KM_TEXT : 0) |
-                          (g_kbd_internal ? CARDOS_KM_CARDPUTER : 0);
-            uint32_t k = cardos_keymap(ev.code, fl);
-            if (g_raw_cb) g_raw_cb(ev.code, ev.value, k);
-            if (!k || ev.value == 2) continue; /* LVGL gere la repetition */
-            q_push(k, ev.value == 1);
-        }
-    }
+    if (g_kbd_fd >= 0) kbd_drain(g_kbd_fd, &g_shift, g_kbd_internal);
+    remote_poll();
+    if (g_rem_fd >= 0 && !kbd_drain(g_rem_fd, &g_rem_shift, false))
+        remote_close(); /* serveur arrete */
+
     if (g_qt != g_qh) {
         last_key = g_q[g_qt].key;
         last_pressed = g_q[g_qt].pressed;

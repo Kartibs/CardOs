@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101418">
+<link rel="icon" href="data:,">
+<title>CardOS</title>
+<style>
+  html, body { margin: 0; background: #101418; color: #e6e6e6;
+    font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #wrap { display: flex; flex-direction: column; align-items: center; gap: 12px;
+    padding: 12px; box-sizing: border-box; min-height: 100vh; }
+  #screen { width: 100%; max-width: 960px; aspect-ratio: 320 / 170; background: #000;
+    image-rendering: pixelated; border: 2px solid #1c232b; border-radius: 8px; box-sizing: border-box; }
+  #status { font-size: 14px; color: #9aa5b1; min-height: 1.2em; text-align: center; }
+  #status.err { color: #f5a623; }
+  #pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 560px; }
+  #pad button { height: 54px; font-size: 18px; border: 0; border-radius: 10px;
+    background: #1c232b; color: #e6e6e6; font-family: inherit; }
+  #pad button:active, #pad button.on { background: #2bb673; color: #101418; }
+  #pad .wide { grid-column: span 5; background: #2bb673; color: #101418; font-weight: 600; }
+  #txt { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: 0;
+    border: 0; padding: 0; font-size: 16px; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #wrap { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+    #screen { width: 62vw; }
+    #pad { width: 34vw; }
+    #status { width: 100%; order: 3; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen" width="320" height="170"></canvas>
+  <div id="pad">
+    <button data-k="1">Échap</button>
+    <button data-k="15">Tab</button>
+    <button data-k="103" data-rep>▲</button>
+    <button data-k="14" data-rep>⌫</button>
+    <button id="ctrl">Ctrl</button>
+    <button data-k="105" data-rep>◀</button>
+    <button data-k="108" data-rep>▼</button>
+    <button data-k="106" data-rep>▶</button>
+    <button data-k="57">␣</button>
+    <button data-k="28">Entrée</button>
+    <button class="wide" id="kbd">⌨ Clavier</button>
+  </div>
+  <div id="status">Connexion…</div>
+</div>
+<input id="txt" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<script>
+"use strict";
+// Codes evdev (linux/input-event-codes.h)
+const K = { ESC: 1, BS: 14, TAB: 15, ENTER: 28, SPACE: 57, UP: 103, LEFT: 105, RIGHT: 106,
+            DOWN: 108, HOME: 102, END: 107, DEL: 111, PGUP: 104, PGDN: 109 };
+const SHIFT = 1, CTRL = 2;
+
+// Caractere -> [code, shift] (disposition US, comme le Cardputer)
+const CHARS = {};
+(function () {
+  const add = (s, codes, shift) => [...s].forEach((c, i) => CHARS[c] = [codes[i], shift]);
+  const lower = "qwertyuiopasdfghjklzxcvbnm";
+  const lcodes = [16,17,18,19,20,21,22,23,24,25,30,31,32,33,34,35,36,37,38,44,45,46,47,48,49,50];
+  add(lower, lcodes, 0);
+  add(lower.toUpperCase(), lcodes, SHIFT);
+  add("1234567890", [2,3,4,5,6,7,8,9,10,11], 0);
+  add("!@#$%^&*()", [2,3,4,5,6,7,8,9,10,11], SHIFT);
+  add("-=[];'`\\,./", [12,13,26,27,39,40,41,43,51,52,53], 0);
+  add("_+{}:\"~|<>?", [12,13,26,27,39,40,41,43,51,52,53], SHIFT);
+  CHARS[" "] = [K.SPACE, 0];
+  CHARS["\n"] = [K.ENTER, 0];
+  // Typographie des claviers de telephone
+  CHARS["’"] = CHARS["'"]; CHARS["‘"] = CHARS["'"];
+  CHARS["“"] = CHARS["\""]; CHARS["”"] = CHARS["\""];
+})();
+
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const txt = document.getElementById("txt");
+const ctrlBtn = document.getElementById("ctrl");
+let ws = null, ctrlOn = false, ended = false;
+
+function status(msg, err) {
+  statusEl.textContent = msg;
+  statusEl.className = err ? "err" : "";
+}
+
+function send(code, mods) {
+  if (!ws || ws.readyState !== 1) return;
+  if (ctrlOn) { mods |= CTRL; ctrlOn = false; ctrlBtn.classList.remove("on"); }
+  ws.send("p " + code + " " + mods);
+}
+
+function sendChar(c) {
+  let m = CHARS[c];
+  if (!m) {
+    const plain = c.normalize("NFD").replace(/[̀-ͯ]/g, ""); // é -> e
+    m = CHARS[plain];
+  }
+  if (m) send(m[0], m[1]);
+}
+
+// --- Ecran ---------------------------------------------------------------
+let img = null;
+function onFrame(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint8(0) !== 1) return;
+  const W = dv.getUint16(2, true), H = dv.getUint16(4, true);
+  const x = dv.getUint16(6, true), y = dv.getUint16(8, true);
+  const w = dv.getUint16(10, true), h = dv.getUint16(12, true);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W; canvas.height = H;
+    canvas.style.aspectRatio = W + " / " + H;
+  }
+  const px = new Uint16Array(buf, 14, w * h);
+  if (!img || img.width !== w || img.height !== h) img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let i = 0, j = 0; i < px.length; i++, j += 4) {
+    const p = px[i];
+    const r = p >> 11, g = (p >> 5) & 63, b = p & 31;
+    d[j] = (r << 3) | (r >> 2);
+    d[j + 1] = (g << 2) | (g >> 4);
+    d[j + 2] = (b << 3) | (b >> 2);
+    d[j + 3] = 255;
+  }
+  ctx.putImageData(img, x, y);
+}
+
+// --- Connexion -------------------------------------------------------------
+function connect() {
+  if (ended) return;
+  ws = new WebSocket("ws://" + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => status("Connecté");
+  ws.onmessage = (e) => {
+    if (typeof e.data === "string") return;
+    onFrame(e.data);
+    ws.send("a"); // pret pour l'image suivante
+  };
+  ws.onclose = () => { ws = null; if (!ended) setTimeout(check, 1000); };
+}
+
+async function check() {
+  try {
+    const r = await fetch("/ping", { cache: "no-store" });
+    if (r.status === 403) {
+      ended = true;
+      status("Session terminée. Rouvre l'appli Télécommande sur le Cardputer et rescanne le QR code.", true);
+      return;
+    }
+    status("Reconnexion…", true);
+    connect();
+  } catch (e) {
+    status("Cardputer injoignable. Le partage de connexion est-il toujours actif ?", true);
+    setTimeout(check, 2000);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  // Retour sur la page : on redemande une image complete
+  if (!document.hidden && ws && ws.readyState === 1) ws.send("r");
+});
+
+// --- Boutons -----------------------------------------------------------------
+document.querySelectorAll("#pad button[data-k]").forEach((b) => {
+  const code = +b.dataset.k;
+  let t1 = null, t2 = null;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); // garde le clavier du telephone ouvert
+    send(code, 0);
+    if (b.hasAttribute("data-rep"))
+      t1 = setTimeout(() => { t2 = setInterval(() => send(code, 0), 90); }, 400);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, stop));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+});
+
+ctrlBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  ctrlOn = !ctrlOn;
+  ctrlBtn.classList.toggle("on", ctrlOn);
+});
+
+function toggleKeyboard(e) {
+  e.preventDefault();
+  if (document.activeElement === txt) txt.blur();
+  else { resetText(); txt.focus(); }
+}
+document.getElementById("kbd").addEventListener("pointerdown", toggleKeyboard);
+canvas.addEventListener("pointerdown", toggleKeyboard);
+
+// --- Saisie de texte (clavier du telephone) ----------------------------------
+// Les claviers Android n'envoient pas de vrais codes de touches : on compare
+// le contenu du champ avant/apres chaque saisie. Le champ contient toujours
+// une sentinelle pour que l'effacement soit detecte meme "a vide".
+const SENT = "  ";
+let prev = SENT, composing = false;
+function resetText() { txt.value = SENT; prev = SENT; }
+
+txt.addEventListener("compositionstart", () => { composing = true; });
+txt.addEventListener("compositionend", () => { composing = false; setTimeout(settle, 0); });
+txt.addEventListener("input", () => {
+  const cur = txt.value;
+  let p = 0;
+  while (p < prev.length && p < cur.length && prev[p] === cur[p]) p++;
+  for (let i = p; i < prev.length; i++) send(K.BS, 0);
+  for (const c of cur.slice(p)) sendChar(c);
+  prev = cur;
+  if (!composing) settle();
+});
+function settle() {
+  if (txt.value !== SENT && (!txt.value.startsWith(SENT) || txt.value.length > 40 || /\s$/.test(txt.value)))
+    resetText();
+}
+
+const NAMED = { Escape: K.ESC, Tab: K.TAB, Enter: K.ENTER, ArrowUp: K.UP, ArrowDown: K.DOWN,
+                ArrowLeft: K.LEFT, ArrowRight: K.RIGHT, Home: K.HOME, End: K.END,
+                Delete: K.DEL, PageUp: K.PGUP, PageDown: K.PGDN, Backspace: K.BS };
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return; // clavier virtuel : gere par "input"
+  const inField = e.target === txt;
+  let code = NAMED[e.key];
+  if (code === K.BS && inField) return;            // la sentinelle s'en charge
+  const mods = (e.ctrlKey ? CTRL : 0);
+  if (code) {
+    e.preventDefault();
+    send(code, mods | (e.shiftKey && code === K.TAB ? SHIFT : 0));
+    if (code === K.ENTER && inField) resetText();
+  } else if (!inField && e.key.length === 1) {   // clavier physique sans le champ
+    e.preventDefault();
+    if (e.ctrlKey && CHARS[e.key.toLowerCase()]) send(CHARS[e.key.toLowerCase()][0], CTRL);
+    else sendChar(e.key);
+  } else if (inField && e.ctrlKey && e.key.length === 1) {
+    e.preventDefault();
+    const m = CHARS[e.key.toLowerCase()];
+    if (m) send(m[0], CTRL);
+  }
+});
+
+history.replaceState(null, "", "/"); // retire le code de l'adresse (rechargement = cookie)
+resetText();
+connect();
+</script>
+</body>
+</html>

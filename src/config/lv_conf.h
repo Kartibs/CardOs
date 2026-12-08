@@ -38,6 +38,9 @@
 #define LV_USE_TINY_TTF 1
 #define LV_TINY_TTF_FILE_SUPPORT 1
 
+/* QR code (appli Telecommande) */
+#define LV_USE_QRCODE 1
+
 /* Pilotes */
 #if CARDOS_SIM
   #define LV_USE_SDL 1

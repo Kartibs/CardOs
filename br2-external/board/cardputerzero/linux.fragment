@@ -18,7 +18,7 @@ CONFIG_BACKLIGHT_GPIO=m
 # Clavier / entrees
 CONFIG_INPUT_EVDEV=y
 # Le clavier utilise le pilote M5Stack hors arbre (tca8418_keypad_m5stack)
-CONFIG_INPUT_UINPUT=m
+CONFIG_INPUT_UINPUT=y
 
 # Energie / horloge
 CONFIG_POWER_SUPPLY=y

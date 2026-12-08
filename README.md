@@ -81,8 +81,25 @@ puis revenir au lanceur : il rescanne à chaque retour d'appli.
 | **Infos système** | Échap pour quitter. |
 | **Test clavier** | affiche les codes evdev, Échap deux fois pour quitter. |
 | **Éteindre** | script shell : `poweroff`. |
+| **Télécommande** | affiche un QR code : le téléphone (même réseau) ouvre une page avec l'écran du Cardputer en direct et un clavier. N ou Entrée = nouveau code, S = arrêter, Échap = quitter (le serveur reste actif, icône œil dans la barre d'état). |
 
 Flèches : Fn+F / Fn+Z / Fn+X / Fn+C. Symboles : touche Sym.
+
+## Télécommande depuis le téléphone
+
+1. Une seule fois : activer le partage de connexion du téléphone (bande
+   **2,4 GHz** ou « compatibilité étendue », arrêt automatique désactivé,
+   WPA2 ou WPA2/WPA3), puis s'y connecter avec l'appli Wi-Fi. Ensuite le
+   Cardputer s'y reconnecte tout seul dès que le partage est actif.
+2. Ouvrir **Télécommande**, scanner le QR code avec l'appareil photo, toucher
+   le lien : la page s'ouvre dans Chrome.
+
+Fonctionnement : `cardos-remoted` (dans le dossier de l'appli) sert la page
+sur le port 80 et envoie l'écran (`/dev/fb_lcd`, seulement la zone modifiée)
+par WebSocket ; les touches arrivent par un clavier virtuel uinput
+(`cardos-remote`) que libcardos lit en plus du clavier intégré. Le code du QR
+ne sert qu'une fois ; il ouvre une session (cookie) valable jusqu'à l'arrêt du
+serveur. Journal : `/var/log/cardos-remote.log`.
 
 ## Accès SSH
 

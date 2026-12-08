@@ -54,7 +54,7 @@ void cardos_ui_theme(void)
 /* ------------------------------------------------------------------------ */
 
 typedef struct {
-    lv_obj_t *wifi, *clock, *batt;
+    lv_obj_t *remote, *wifi, *clock, *batt;
     lv_timer_t *timer;
 } statusbar_t;
 
@@ -84,6 +84,8 @@ static void statusbar_update(lv_timer_t *t)
         lv_label_set_text_fmt(sb->batt, "%s %d%%", battery_symbol(pct, charging), pct);
 
     lv_label_set_text(sb->wifi, cardos_sys_net_up("wlan0") ? LV_SYMBOL_WIFI : "");
+    /* Telecommande active (cardos-remoted) */
+    lv_label_set_text(sb->remote, access("/var/run/cardos-remote/pid", F_OK) ? "" : LV_SYMBOL_EYE_OPEN);
 }
 
 static void statusbar_deleted(lv_event_t *e)
@@ -114,9 +116,11 @@ lv_obj_t *cardos_ui_statusbar(lv_obj_t *parent, const char *title)
     lv_obj_set_style_text_color(t, lv_color_hex(0xE6E6E6), 0);
 
     statusbar_t *sb = calloc(1, sizeof(*sb));
+    sb->remote = lv_label_create(bar);
     sb->wifi = lv_label_create(bar);
     sb->clock = lv_label_create(bar);
     sb->batt = lv_label_create(bar);
+    lv_obj_set_style_text_color(sb->remote, lv_color_hex(0x2BB673), 0);
     lv_obj_set_style_text_color(sb->wifi, lv_color_hex(0x9AA5B1), 0);
     lv_obj_set_style_text_color(sb->clock, lv_color_hex(0xE6E6E6), 0);
     lv_obj_set_style_text_color(sb->batt, lv_color_hex(0x9AA5B1), 0);
