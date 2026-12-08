@@ -1,0 +1,16 @@
+#!/bin/sh
+# Lance le lanceur CardOS et le relance s'il s'arrete.
+# Le lanceur de la mise a jour (/data/system/bin) est prefere ; s'il plante
+# 3 fois de suite en moins de 5 s, on revient a celui de l'image.
+STOCK=/usr/bin/cardos-launcher
+UPDATE=/data/system/bin/cardos-launcher
+fails=0
+while true; do
+	L=$STOCK
+	[ -x "$UPDATE" ] && [ $fails -lt 3 ] && L=$UPDATE
+	t0=$(date +%s)
+	"$L" >>/var/log/cardos.log 2>&1
+	if [ $(( $(date +%s) - t0 )) -lt 5 ]; then fails=$((fails+1)); else fails=0; fi
+	[ "$L" = "$UPDATE" ] && [ $fails -ge 3 ] && echo "launcher-loop: lanceur de la mise a jour en echec, retour a l'image" >>/var/log/cardos.log
+	sleep 1
+done

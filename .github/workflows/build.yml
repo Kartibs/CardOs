@@ -44,11 +44,99 @@ jobs:
           cmake --build build-dev -j -- -k
 
   # ---------------------------------------------------------------------------
-  # Image complete pour la carte SD (1 a 2 h la premiere fois, ensuite plus
-  # rapide grace aux caches de telechargements et de ccache).
+  # Applis seules, compilees pour le Cardputer (~3 min) : archive
+  # cardos-apps.tar.gz a installer sans reflasher (cardos-update, cf. README).
+  # ---------------------------------------------------------------------------
+  apps:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      TC_NAME: aarch64--glibc--stable-2025.08-1
+      TC_SHA256: dfb47eee874eef9e8a7fc042eee4e0a183f444b6bcde6a82fef8f009918389c9
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache de la toolchain
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: ${{ env.TC_NAME }}
+
+      - name: Toolchain Bootlin (meme compilateur que l'image)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          wget -q "https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/$TC_NAME.tar.xz"
+          echo "$TC_SHA256  $TC_NAME.tar.xz" | sha256sum -c
+          mkdir toolchain
+          tar -xJf "$TC_NAME.tar.xz" -C toolchain --strip-components=1
+
+      - name: Compilation aarch64
+        run: |
+          export CARDOS_TOOLCHAIN=$PWD/toolchain
+          cmake -S src -B build-arm -DCARDOS_TARGET=device -DCARDOS_BUILD_TESTS=OFF \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_TOOLCHAIN_FILE=$PWD/src/cmake/aarch64-bootlin.cmake
+          cmake --build build-arm -j
+          DESTDIR=$PWD/stage cmake --install build-arm --prefix /
+
+      - name: Archive cardos-apps.tar.gz
+        run: |
+          mkdir -p pkg/bin out
+          cp -a stage/share/cardos/apps pkg/apps
+          cp stage/bin/cardos-launcher pkg/bin/
+          echo "$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" > pkg/VERSION
+          file pkg/bin/cardos-launcher pkg/apps/*/* | grep -i elf
+          file pkg/bin/cardos-launcher | grep -q aarch64
+          tar -C pkg -czf out/cardos-apps.tar.gz .
+          tar -tzf out/cardos-apps.tar.gz
+          ls -lh out
+
+      - name: Publier l'archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardos-apps
+          path: out/cardos-apps.tar.gz
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # L'image n'est reconstruite que si le systeme change (br2-external, ce
+  # workflow), sur un tag, a la demande, ou avec [image] dans le commit.
+  # Pour une appli, l'archive du job "apps" suffit.
+  # ---------------------------------------------------------------------------
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.c.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: c
+        env:
+          BEFORE: ${{ github.event.before }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          image=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            image=true
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              image=true
+            elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(br2-external/|\.github/workflows/build\.yml)'; then
+              image=true
+            fi
+            case "$MSG" in *"[image]"*) image=true ;; esac
+          fi
+          echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # Image complete pour la carte SD (~20 min avec les caches et la
+  # toolchain precompilee).
   # ---------------------------------------------------------------------------
   image:
-    needs: check
+    needs: [check, changes]
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

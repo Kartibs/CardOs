@@ -19,6 +19,18 @@ start)
 		mv /boot/authorized_keys /boot/authorized_keys.importe
 		sync
 	fi
+	# Mise a jour des applis deposee sur BOOT depuis un PC
+	if [ -f /boot/cardos-apps.tar.gz ]; then
+		cardos-update /boot/cardos-apps.tar.gz >/boot/cardos-update.log 2>&1 || true
+		mv /boot/cardos-apps.tar.gz /boot/cardos-apps.tar.gz.installe
+		sync
+	fi
+	# Secours : fichier vide BOOT/cardos-reset-update = applis de l'image
+	if [ -f /boot/cardos-reset-update ]; then
+		cardos-update --reset >/boot/cardos-update.log 2>&1 || true
+		rm -f /boot/cardos-reset-update
+		sync
+	fi
 	;;
 stop)
 	sync

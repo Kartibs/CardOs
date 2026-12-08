@@ -1,0 +1,52 @@
+#!/bin/sh
+# Installe une mise a jour des applis CardOS (archive cardos-apps.tar.gz
+# produite par la CI) sans reflasher la carte SD.
+#
+#   cardos-update <archive.tar.gz>   installe dans /data/system puis relance
+#   cardos-update --reset            revient aux applis de l'image
+#
+# Contenu de l'archive : apps/<id>/... et bin/cardos-launcher (facultatif).
+# Les applis de /data/system/apps remplacent celles de l'image du meme id.
+set -e
+DEST=/data/system
+
+restart_launcher() {
+	# S90cardos relance le lanceur tout seul
+	killall cardos-launcher 2>/dev/null || true
+}
+
+case "$1" in
+--reset)
+	rm -rf "$DEST" "$DEST.new"
+	sync
+	echo "Mise a jour retiree : applis de l'image."
+	restart_launcher
+	exit 0
+	;;
+""|-h|--help)
+	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+	exit 1
+	;;
+esac
+
+ARCHIVE="$1"
+[ -f "$ARCHIVE" ] || { echo "Archive introuvable : $ARCHIVE" >&2; exit 1; }
+rm -rf "$DEST.new"
+mkdir -p "$DEST.new"
+if ! gunzip -c "$ARCHIVE" | tar -x -C "$DEST.new"; then
+	rm -rf "$DEST.new"
+	echo "Archive illisible." >&2
+	exit 1
+fi
+if [ ! -d "$DEST.new/apps" ]; then
+	rm -rf "$DEST.new"
+	echo "Ce n'est pas une archive d'applis CardOS (dossier apps/ absent)." >&2
+	exit 1
+fi
+rm -rf "$DEST.old"
+[ -d "$DEST" ] && mv "$DEST" "$DEST.old"
+mv "$DEST.new" "$DEST"
+rm -rf "$DEST.old"
+sync
+echo "Mise a jour installee : $(cat "$DEST/VERSION" 2>/dev/null || echo '?')"
+restart_launcher

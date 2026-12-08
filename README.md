@@ -85,6 +85,27 @@ puis revenir au lanceur : il rescanne à chaque retour d'appli.
 
 Flèches : Fn+F / Fn+Z / Fn+X / Fn+C. Symboles : touche Sym.
 
+## Mettre à jour les applis sans reflasher
+
+À chaque push, la CI produit en ~3 min l'artefact **cardos-apps**
+(`cardos-apps.tar.gz` : toutes les applis + le lanceur, compilés pour le
+Cardputer). Deux façons de l'installer :
+
+- **par SSH** : `scp cardos-apps.tar.gz root@<ip>:/data/` puis
+  `cardos-update /data/cardos-apps.tar.gz` (le lanceur redémarre tout seul) ;
+- **par la carte SD** : copier `cardos-apps.tar.gz` à la racine de la
+  partition `BOOT` ; il est installé au démarrage suivant (compte rendu dans
+  `BOOT/cardos-update.log`).
+
+La mise à jour va dans `/data/system` et remplace les applis de l'image du
+même nom. Retour en arrière : `cardos-update --reset`, ou un fichier vide
+`cardos-reset-update` sur `BOOT`. Si le lanceur mis à jour plante 3 fois de
+suite, celui de l'image reprend la main.
+
+L'image complète n'est reconstruite que si le système change
+(`br2-external/`, workflow), sur un tag `v*`, à la demande (« Run workflow »)
+ou avec `[image]` dans le message de commit.
+
 ## Télécommande depuis le téléphone
 
 1. Une seule fois : activer le partage de connexion du téléphone (bande

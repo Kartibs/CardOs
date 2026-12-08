@@ -289,8 +289,9 @@ static void scan_dir(cardos_registry_t *reg, const char *root, bool system)
             fprintf(stderr, "cardos: appli ignoree (%s): %s\n", dir, err);
             continue;
         }
-        /* Le premier trouve gagne : une appli de /data ne peut pas
-         * remplacer une appli systeme du meme id. */
+        /* Le premier trouve gagne : la mise a jour (/data/system/apps)
+         * remplace l'appli du rootfs, mais une appli de /data/apps ne peut
+         * pas remplacer une appli systeme du meme id. */
         if (cardos_registry_find(reg, app.id)) {
             fprintf(stderr, "cardos: id en double '%s' ignore (%s)\n", app.id, dir);
             continue;
@@ -316,12 +317,14 @@ int cardos_registry_scan(cardos_registry_t *reg, const char *path)
 
     char *copy = strdup(path);
     if (!copy) return 0;
-    bool first = true;
+    /* Tous les dossiers sont "systeme" sauf le dernier (applis de
+     * l'utilisateur) ; un dossier seul est systeme. */
+    size_t ndirs = 1;
+    for (const char *p = path; *p; p++) ndirs += *p == ':';
+    size_t i = 0;
     for (char *save = NULL, *tok = strtok_r(copy, ":", &save); tok;
-         tok = strtok_r(NULL, ":", &save)) {
-        scan_dir(reg, tok, first);
-        first = false;
-    }
+         tok = strtok_r(NULL, ":", &save), i++)
+        scan_dir(reg, tok, ndirs == 1 || i + 1 < ndirs);
     free(copy);
     if (reg->count > 1) qsort(reg->apps, reg->count, sizeof(*reg->apps), cmp_name);
     return (int)reg->count;

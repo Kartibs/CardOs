@@ -51,8 +51,12 @@ typedef struct {
 } cardos_registry_t;
 
 /* Chemin de recherche par defaut ; surchargeable par $CARDOS_APP_PATH
- * (liste separee par ':'). Le premier dossier est considere "systeme". */
-#define CARDOS_DEFAULT_APP_PATH "/usr/share/cardos/apps:/data/apps"
+ * (liste separee par ':'). Tous les dossiers sauf le dernier sont
+ * "systeme" ; le premier qui fournit un id gagne.
+ *   /data/system/apps : mise a jour installee par cardos-update
+ *   /usr/share/cardos/apps : applis de l'image
+ *   /data/apps : applis de l'utilisateur                                 */
+#define CARDOS_DEFAULT_APP_PATH "/data/system/apps:/usr/share/cardos/apps:/data/apps"
 #define CARDOS_DEFAULT_DATA_DIR "/data/appdata"
 
 /* Parse un app.json. Retourne 0 si OK, <0 sinon (err rempli si non NULL). */

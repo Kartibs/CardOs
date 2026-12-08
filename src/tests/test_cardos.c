@@ -79,8 +79,11 @@ static void make_app(const char *root, const char *id, const char *name,
 
 static void test_registry_and_run(const char *tmp)
 {
-    char sys[300], data[300], appdata[300], path[700];
+    char sys[300], data[300], appdata[300], upd[300], path[700];
     snprintf(sys, sizeof(sys), "%s/sys", tmp);
+    snprintf(upd, sizeof(upd), "%s/upd", tmp);
+    mkdir(upd, 0755);
+    make_app(upd, "zeta", "Zeta MAJ", "#!/bin/sh\nexit 0\n", 0755); /* mise a jour */
     snprintf(data, sizeof(data), "%s/data", tmp);
     snprintf(appdata, sizeof(appdata), "%s/appdata", tmp);
     mkdir(sys, 0755);
@@ -97,8 +100,8 @@ static void test_registry_and_run(const char *tmp)
     snprintf(path, sizeof(path), "%s/broken/app.json", data);
     write_file(path, "{ pas du json", 0644);
 
-    char search[700];
-    snprintf(search, sizeof(search), "%s:%s:/chemin/inexistant", sys, data);
+    char search[1300];
+    snprintf(search, sizeof(search), "%s:%s:/chemin/inexistant:%s", upd, sys, data);
     cardos_registry_t reg = { 0 };
     int n = cardos_registry_scan(&reg, search);
     CHECK(n == 3); /* alpha, crash, zeta */
@@ -106,6 +109,8 @@ static void test_registry_and_run(const char *tmp)
 
     const cardos_app_t *alpha = cardos_registry_find(&reg, "alpha");
     CHECK(alpha && alpha->system && !strcmp(alpha->name, "alpha"));
+    const cardos_app_t *zeta = cardos_registry_find(&reg, "zeta");
+    CHECK(zeta && zeta->system && !strcmp(zeta->name, "Zeta MAJ")); /* la mise a jour gagne */
     const cardos_app_t *crash = cardos_registry_find(&reg, "crash");
     CHECK(crash && !crash->system);
     CHECK(cardos_registry_find(&reg, "noexec") == NULL);
