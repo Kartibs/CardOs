@@ -122,6 +122,17 @@ par WebSocket ; les touches arrivent par un clavier virtuel uinput
 ne sert qu'une fois ; il ouvre une session (cookie) valable jusqu'à l'arrêt du
 serveur. Journal : `/var/log/cardos-remote.log`.
 
+## Outils du shell
+
+CardOS n'a pas de gestionnaire de paquets (`apt`) : le système est en lecture
+seule et les logiciels sont choisis dans la configuration de l'image
+(`br2-external/configs/cardputerzero_defconfig`). Inclus : bash (shell de
+root), nano, less, htop, tmux, file, tree, ncdu, procps, util-linux, rsync,
+git, curl, iperf3, i2c-tools, usbutils, python3 (ssl, sqlite, readline), et
+un serveur SFTP (scp, WinSCP…). Pas de `sudo` : on est déjà `root`.
+Fichiers et scripts perso : `/data/home` (seul endroit modifiable avec
+`/data/apps`).
+
 ## Accès SSH
 
 - Utilisateur `root`, mot de passe `cardos` (Ethernet ou Wi-Fi, port 22).

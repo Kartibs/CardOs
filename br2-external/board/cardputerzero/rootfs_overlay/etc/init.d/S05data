@@ -9,7 +9,8 @@ start)
 			mount -t tmpfs -o size=16m tmpfs /data
 		}
 	fi
-	mkdir -p /data/apps /data/etc /data/appdata /data/home /data/ssh
+	mkdir -p /data/apps /data/etc /data/appdata /data/home /data/ssh /data/ssh/hostkeys
+	chmod 700 /data/ssh/hostkeys
 	chmod 700 /data/ssh
 	# Cle publique SSH deposee sur la partition BOOT depuis un PC :
 	# BOOT/authorized_keys -> /data/ssh/authorized_keys (ajoutee, puis renommee)

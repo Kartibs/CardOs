@@ -26,3 +26,14 @@ fi
 # Cles SSH de root dans /data (rootfs en lecture seule) : /root/.ssh -> /data/ssh
 rm -rf "${TARGET_DIR}/root/.ssh"
 ln -sfn /data/ssh "${TARGET_DIR}/root/.ssh"
+
+# Cles d'hote SSH persistantes (sinon nouvelles a chaque demarrage et
+# avertissement "host key changed") : /etc/dropbear -> /data/ssh/hostkeys
+rm -rf "${TARGET_DIR}/etc/dropbear"
+ln -sfn /data/ssh/hostkeys "${TARGET_DIR}/etc/dropbear"
+
+# Bash comme shell de root (/bin/sh reste BusyBox pour les scripts)
+if [ -x "${TARGET_DIR}/bin/bash" ]; then
+	sed -i 's#^\(root:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\).*#\1/bin/bash#' "${TARGET_DIR}/etc/passwd"
+	grep -qx /bin/bash "${TARGET_DIR}/etc/shells" 2>/dev/null || echo /bin/bash >> "${TARGET_DIR}/etc/shells"
+fi
