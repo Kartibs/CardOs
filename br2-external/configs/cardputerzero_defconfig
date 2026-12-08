@@ -62,6 +62,7 @@ BR2_PACKAGE_IW=y
 BR2_PACKAGE_DROPBEAR=y
 # SFTP (scp recent, WinSCP, explorateurs de fichiers) : /usr/libexec/sftp-server
 BR2_PACKAGE_GESFTPSERVER=y
+# (rsync absent : 3.4 exige des en-tetes noyau >= 5.6, la toolchain Bootlin stable a 5.4)
 # Outils de base du shell (SHOW_OTHERS : versions completes a cote de BusyBox)
 BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
 BR2_PACKAGE_BASH=y
@@ -76,7 +77,6 @@ BR2_PACKAGE_NCDU=y
 BR2_PACKAGE_PROCPS_NG=y
 BR2_PACKAGE_UTIL_LINUX=y
 BR2_PACKAGE_UTIL_LINUX_BINARIES=y
-BR2_PACKAGE_RSYNC=y
 BR2_PACKAGE_GIT=y
 BR2_PACKAGE_OPENSSL=y
 BR2_PACKAGE_LIBCURL=y
