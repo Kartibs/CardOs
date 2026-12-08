@@ -84,6 +84,17 @@ puis revenir au lanceur : il rescanne à chaque retour d'appli.
 
 Flèches : Fn+F / Fn+Z / Fn+X / Fn+C. Symboles : touche Sym.
 
+## Accès SSH
+
+- Utilisateur `root`, mot de passe `cardos` (Ethernet ou Wi-Fi, port 22).
+- Le système est en lecture seule : le mot de passe ne se change pas avec
+  `passwd`. Préférer une clé : déposer sa clé publique dans un fichier
+  `authorized_keys` à la racine de la partition `BOOT` depuis le PC ; elle est
+  importée au démarrage suivant dans `/data/ssh` (fichier renommé ensuite en
+  `authorized_keys.importe`).
+- Les clés d'hôte du serveur SSH changent à chaque démarrage (avertissement
+  du client SSH à prévoir).
+
 ## Développer sur PC (simulateur SDL)
 
 ```sh

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_CARDOS_WIFI_FIRMWARE
+	bool "cardos-wifi-firmware"
+	help
+	  Firmware Wi-Fi/Bluetooth Broadcom/Cypress (LibreELEC), version
+	  recente qui contient les fichiers propres au Compute Module 0
+	  (brcmfmac43439-sdio.raspberrypi,0-compute-module.*). Remplace
+	  brcmfmac_sdio-firmware-rpi de Buildroot, trop ancien.

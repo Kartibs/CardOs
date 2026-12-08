@@ -22,3 +22,7 @@ ln -sfn /data/etc/wpa_supplicant.conf "${TARGET_DIR}/etc/wpa_supplicant.conf"
 if ! grep -q 'eth0' "${TARGET_DIR}/etc/network/interfaces" 2>/dev/null; then
 	printf '\nauto eth0\niface eth0 inet dhcp\n\tudhcpc_opts -b -t 5\n' >> "${TARGET_DIR}/etc/network/interfaces"
 fi
+
+# Cles SSH de root dans /data (rootfs en lecture seule) : /root/.ssh -> /data/ssh
+rm -rf "${TARGET_DIR}/root/.ssh"
+ln -sfn /data/ssh "${TARGET_DIR}/root/.ssh"
