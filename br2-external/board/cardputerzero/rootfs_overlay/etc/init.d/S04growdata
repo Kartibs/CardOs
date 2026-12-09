@@ -1,0 +1,42 @@
+#!/bin/sh
+# Agrandit la partition /data (la derniere) a toute la carte SD, une fois,
+# au premier demarrage apres un flash. Agrandissement a chaud (ext4 en ligne).
+# Compte rendu : BOOT/cardos-grow.log
+
+DISK=/dev/mmcblk0
+SYS=/sys/block/mmcblk0
+PART=3
+DEV=${DISK}p$PART
+MARK=/data/etc/.data-agrandie
+LOG=/dev/null
+grep -q ' /boot ' /proc/mounts && LOG=/boot/cardos-grow.log
+
+grow() {
+	[ -f "$MARK" ] && return 0
+	grep -q "^$DEV /data " /proc/mounts || { echo "/data non monte"; return 1; }
+	disk=$(cat $SYS/size)
+	start=$(cat $SYS/mmcblk0p$PART/start)
+	size=$(cat $SYS/mmcblk0p$PART/size)
+	# Nouvelle taille : jusqu'a la fin de la carte, arrondie a 1 Mo
+	new=$(( (disk - start) / 2048 * 2048 ))
+	echo "carte=$disk secteurs, data debut=$start taille=$size -> $new"
+	if [ "$new" -gt $((size + 2048)) ]; then
+		echo ",$new" | sfdisk --no-reread --no-tell-kernel -N $PART $DISK || return 1
+		resizepart $DISK $PART $new || return 1
+		resize2fs $DEV || return 1
+	else
+		echo "deja a la bonne taille"
+	fi
+	mkdir -p /data/etc
+	touch "$MARK"
+	df -h /data
+}
+
+case "$1" in
+start)
+	grow >>"$LOG" 2>&1 || echo "S04growdata: echec, voir $LOG" >&2
+	;;
+stop) ;;
+*) echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
+exit 0

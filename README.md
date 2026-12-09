@@ -130,8 +130,12 @@ seule et les logiciels sont choisis dans la configuration de l'image
 root), nano, less, htop, tmux, file, tree, ncdu, procps, util-linux,
 git, curl, iperf3, i2c-tools, usbutils, python3 (ssl, sqlite, readline), et
 un serveur SFTP (scp, WinSCP…). Pas de `sudo` : on est déjà `root`.
-Fichiers et scripts perso : `/data/home` (seul endroit modifiable avec
-`/data/apps`).
+Ce qui est modifiable : `/data` (toute la place libre de la carte SD :
+la partition est agrandie au premier démarrage), dont `/data/home`, le
+dossier personnel de root (`~`). Programmes perso dans `~/bin` (dans le
+PATH). Paquets Python purs : `pip install <paquet>` (installés dans
+`~/.local`). Le reste du système est en lecture seule (robuste aux coupures
+de batterie) ; modification ponctuelle : `mount -o remount,rw /`.
 
 ## Accès SSH
 

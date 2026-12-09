@@ -12,6 +12,9 @@ start)
 	mkdir -p /data/apps /data/etc /data/appdata /data/home /data/ssh /data/ssh/hostkeys
 	chmod 700 /data/ssh/hostkeys
 	chmod 700 /data/ssh
+	# Dossier personnel de root = /data/home ; ses cles SSH restent dans /data/ssh
+	mkdir -p /data/home/bin
+	[ -e /data/home/.ssh ] || ln -s /data/ssh /data/home/.ssh
 	# Cle publique SSH deposee sur la partition BOOT depuis un PC :
 	# BOOT/authorized_keys -> /data/ssh/authorized_keys (ajoutee, puis renommee)
 	if [ -f /boot/authorized_keys ]; then

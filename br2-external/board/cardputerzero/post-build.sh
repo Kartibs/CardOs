@@ -32,6 +32,9 @@ ln -sfn /data/ssh "${TARGET_DIR}/root/.ssh"
 rm -rf "${TARGET_DIR}/etc/dropbear"
 ln -sfn /data/ssh/hostkeys "${TARGET_DIR}/etc/dropbear"
 
+# Dossier personnel de root dans /data/home (modifiable)
+sed -i 's#^\(root:[^:]*:[^:]*:[^:]*:[^:]*:\)[^:]*:#\1/data/home:#' "${TARGET_DIR}/etc/passwd"
+
 # Bash comme shell de root (/bin/sh reste BusyBox pour les scripts)
 if [ -x "${TARGET_DIR}/bin/bash" ]; then
 	sed -i 's#^\(root:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\).*#\1/bin/bash#' "${TARGET_DIR}/etc/passwd"
